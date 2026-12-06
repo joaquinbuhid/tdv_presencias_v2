@@ -109,6 +109,9 @@ alertas: inconsistencias (el CV contradice al formulario, fechas que no cierran)
 ilegibles o documentos que no son un CV. Lista vacía si no hay.
 Si el archivo no es un CV o no se puede leer, marcalo en es_un_cv / cv_legible y poné 0 en
 todos los criterios.
+
+RESPUESTA: respondé SIEMPRE llamando a la herramienta registrar_evaluacion, una sola vez, sin
+texto aparte.
 TXT;
 }
 
@@ -279,7 +282,9 @@ function iaLlamarApi(array $contenido): array
         'max_tokens' => 2000,
         'system' => iaPrompt(),
         'tools' => [$herramienta],
-        'tool_choice' => ['type' => 'tool', 'name' => $herramienta['name']],
+        // Algunos modelos no aceptan forzar la herramienta (tool_choice "tool"/"any"):
+        // se deja en "auto" y el prompt pide usarla. Si contesta en texto, se lee el JSON.
+        'tool_choice' => ['type' => 'auto'],
         'messages' => [['role' => 'user', 'content' => $contenido]],
     ];
 
@@ -309,9 +314,22 @@ function iaLlamarApi(array $contenido): array
         $msg = $data['error']['message'] ?? ('HTTP ' . $status);
         throw new IaEvaluacionException('La IA respondió con error: ' . $msg);
     }
+    $texto = '';
     foreach ($data['content'] ?? [] as $bloque) {
         if (($bloque['type'] ?? '') === 'tool_use' && ($bloque['name'] ?? '') === $herramienta['name']) {
             return $bloque['input'];
+        }
+        if (($bloque['type'] ?? '') === 'text') {
+            $texto .= $bloque['text'] ?? '';
+        }
+    }
+    // Respaldo: si contestó con el JSON en texto en vez de usar la herramienta.
+    $ini = strpos($texto, '{');
+    $fin = strrpos($texto, '}');
+    if ($ini !== false && $fin > $ini) {
+        $json = json_decode(substr($texto, $ini, $fin - $ini + 1), true);
+        if (is_array($json) && isset($json['criterios'])) {
+            return $json;
         }
     }
     throw new IaEvaluacionException('La IA no devolvió la evaluación.');
