@@ -480,8 +480,10 @@ function renderIaDetalle(p) {
         return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
                 <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}</div>`;
     }
-    const crit = d.detalle && d.detalle.criterios ? Object.values(d.detalle.criterios) : [];
-    crit.sort((a, b) => b.peso - a.peso);
+    // Los criterios en 0 no se muestran. Los puntos extra (formación militar) van primero.
+    const crit = (d.detalle && d.detalle.criterios ? Object.values(d.detalle.criterios) : [])
+        .filter(c => Number(c.puntaje) > 0);
+    crit.sort((a, b) => (b.extra ? 1 : 0) - (a.extra ? 1 : 0) || b.peso - a.peso);
     const filas = crit.map(c => `
         <div class="ia-crit">
             <div><strong>${esc(c.nombre)}</strong></div>

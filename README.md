@@ -44,21 +44,23 @@ En `admin/postulantes.php` cada postulante puede tener un **puntaje de 0 a 100**
 
 - **Analizar**: botón **Análisis con IA** en las acciones de cada fila (junto a Ver y Eliminar), **Análisis con IA** en la barra de seleccionados, o **Analizar pendientes con IA** (todos los sin analizar que coinciden con los filtros). Se analizan de a uno y se puede detener.
 - **Ordenar / filtrar**: "Ordenar por → Mayor puntaje IA", "Puntaje mínimo" y "Puntaje IA" (con puntaje / sin evaluar / no se pudo evaluar).
-- **Detalle** (botón Ver): puntaje de cada criterio (sin mostrar prioridades) con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
+- **Detalle** (botón Ver): puntaje de cada criterio (sin mostrar prioridades ni los criterios en 0) con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
 
 La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos (`IA_CRITERIOS` en `admin/api/postulantes_ia_helper.php`; la guía de puntajes está en `iaPrompt()` del mismo archivo):
 
 | Criterio | Prioridad |
 |---|---|
 | Curso habilitante | 5 |
-| Estabilidad laboral (todos los empleos de 1 año o más = 9, 10 si además hay constancia de salida en buenos términos) | 4 |
+| Estabilidad laboral (solo la duración de cada empleo; -1 si no adjuntó documento de baja) | 4 |
 | Estudios y capacitación | 3 |
 | Licencia de conducir (si trabajó de chofer se da por hecha) | 3 |
 | Referencias comprobables | 3 |
 | Experiencia en seguridad (suma, pero no es requisito) | 2 |
 | Credencial vigente (alcanza con mencionarla; la empresa la corrobora) | 2 |
 
-- Se le indica a la IA que **no** tenga en cuenta edad, género, estado civil, hijos, nacionalidad, religión, salud, aspecto ni la foto. Tampoco se le envían nombre, DNI ni contacto: solo el CV, el documento de baja (si hay) y lo que declaró en el formulario sobre experiencia, curso, credencial, puesto y disponibilidad.
+**Puntos extra** (`IA_BONUS`, no obligatorios, no restan a quien no los tiene): **formación militar** hasta +20 (Fuerzas Armadas o liceo militar/naval/aeronáutico +20; servicio militar, liceo incompleto, escuela de suboficiales/oficiales, Gendarmería o Prefectura +16). El total no pasa de 100.
+
+- Se le indica a la IA que **no** tenga en cuenta edad, género, estado civil, hijos, nacionalidad, religión, salud, aspecto ni la foto. Tampoco se le envían nombre, DNI ni contacto: solo el CV y lo que declaró en el formulario sobre experiencia, curso, credencial, puesto y disponibilidad.
 - Formatos: PDF, JPG/PNG y DOCX. El tipo se detecta por el contenido, no por la extensión (un PNG con nombre .jpg se lee igual). Las fotos de más de 5 MB o muy grandes se achican solas a 2000 px (necesita la extensión `gd`). Los `.doc` (Word viejo) quedan como "Formato no soportado".
 - Tabla `postulantes_evaluacion_ia` (migración `2026-12-06_postulantes_evaluacion_ia.sql`): puntaje, detalle por criterio, modelo, quién evaluó y cuándo. Sin la migración el listado funciona igual, sin puntaje.
 - Configuración (en `config/db.local.php` o variables de entorno, ver `config/ia.php`):

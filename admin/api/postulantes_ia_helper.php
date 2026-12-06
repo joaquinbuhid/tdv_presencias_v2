@@ -19,6 +19,14 @@ const IA_CRITERIOS = [
     'credencial'        => ['Credencial vigente', 2],
 ];
 
+/**
+ * Puntos extra (no obligatorios): se suman al total sin bajar a quien no los tiene.
+ * clave => [nombre, puntos máximos sobre 100]
+ */
+const IA_BONUS = [
+    'militar' => ['Formación militar', 20],
+];
+
 const IA_MAX_BYTES_PDF    = 32 * 1024 * 1024; // límite de la API para PDF
 const IA_MAX_BYTES_IMAGEN = 5 * 1024 * 1024;  // límite de la API por imagen
 
@@ -48,14 +56,19 @@ function iaCalcularPuntaje(array $criterios): int
         $suma += $p * $peso;
         $pesoTotal += $peso * 10;
     }
-    return (int)round($suma / $pesoTotal * 100);
+    $total = $suma / $pesoTotal * 100;
+    foreach (IA_BONUS as $clave => [, $puntos]) {
+        $p = isset($criterios[$clave]['puntaje']) ? (float)$criterios[$clave]['puntaje'] : 0;
+        $total += max(0, min(10, $p)) / 10 * $puntos;
+    }
+    return (int)round(min(100, $total));
 }
 
 function iaPrompt(): string
 {
     return <<<TXT
 Sos asistente de Recursos Humanos de TDV SRL, empresa de seguridad privada de Argentina.
-Vas a leer el CV de un postulante (y, si lo hay, el documento de baja de su último empleo) y
+Vas a leer el CV de un postulante y
 puntuar cada criterio de 0 a 10 según la guía. Usá solo lo que figura en los documentos y en
 los datos del formulario: no inventes ni supongas. En "evidencia" explicá en una oración qué
 encontraste (o que no figura).
@@ -81,17 +94,13 @@ empresa la corrobora después, así que alcanza con que se mencione: no hace fal
 fecha ni constancia.
   10 se menciona en el CV, en los documentos o la declaró en el formulario · 0 no figura.
 
-estabilidad — Estabilidad laboral: que haya estado 1 año o más en cada empleo y que se haya
-ido en buenos términos, de forma comprobable (renuncia, fin de contrato, cierre de la empresa,
-carta de recomendación, documento de baja).
-  10 todos los empleos de 1 año o más y hay constancia de salida en buenos términos
-  9 todos los empleos de 1 año o más, sin datos de cómo se fue (solo se resta 1 punto)
-  7 hay más empleos de 1 año o más que empleos de meses (si además hay constancia de
-    salida en buenos términos, 8)
+estabilidad — Estabilidad laboral: solo cuánto duró en cada empleo. NO busques ni evalúes
+cómo se fue de cada trabajo (renuncia, despido, etc.): eso la empresa lo controla con el
+documento de baja que pide aparte.
+  10 todos los empleos duraron 1 año o más
+  8 hay más empleos de 1 año o más que empleos de meses
   5 sin historial laboral para evaluar, o tantos empleos largos como cortos
   2 la mayoría de los empleos duraron menos de 1 año
-  0 hay constancia de despido con causa
-  Un despido sin causa, por cierre o por reducción de personal no se penaliza.
   Si las fechas están incompletas, estimá con lo que haya y aclaralo en la evidencia.
 
 estudios — Estudios formales y capacitación (incluye estudios en curso).
@@ -109,6 +118,13 @@ se da por hecho que tiene licencia aunque no la mencione.
 referencias — Referencias laborales comprobables.
   10 dos o más con nombre y teléfono o email · 6 una con datos de contacto · 3 "a pedido" o
   sin datos de contacto · 0 no figuran.
+
+militar — PUNTOS EXTRA, no es requisito: no tenerlo no resta. Formación o carrera militar.
+  10 militar en actividad o retirado de las Fuerzas Armadas (Ejército, Armada, Fuerza
+  Aérea), o egresado de un liceo militar, naval o aeronáutico
+  8 hizo el servicio militar, cursó parte de un liceo militar o una escuela de suboficiales
+  u oficiales, o es o fue de Gendarmería o Prefectura
+  0 no figura. (La policía y otras fuerzas ya cuentan en "experiencia".)
 
 OTROS CAMPOS
 resumen: 2 oraciones con lo más relevante del perfil para el puesto.
@@ -133,7 +149,7 @@ function iaHerramienta(): array
         'required' => ['puntaje', 'evidencia'],
     ];
     $props = [];
-    foreach (array_keys(IA_CRITERIOS) as $clave) {
+    foreach (array_keys(IA_CRITERIOS + IA_BONUS) as $clave) {
         $props[$clave] = $criterio;
     }
     return [
@@ -148,7 +164,7 @@ function iaHerramienta(): array
                 'criterios'  => [
                     'type' => 'object',
                     'properties' => $props,
-                    'required' => array_keys(IA_CRITERIOS),
+                    'required' => array_keys(IA_CRITERIOS + IA_BONUS),
                 ],
                 'resumen' => ['type' => 'string'],
                 'alertas' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -425,18 +441,8 @@ function iaEvaluarPostulante(array $p): array
     $contenido = [['type' => 'text', 'text' => $formulario]];
     $contenido = array_merge($contenido, iaBloquesArchivo($cv, iaLeerAdjunto($cv), 'CV del postulante'));
 
-    // El documento de baja ayuda a evaluar cómo terminó el último empleo. Si falla, se sigue sin él.
-    $baja = trim((string)($p['baja_adjunta'] ?? ''));
-    if ($baja !== '' && iaNombreArchivo($baja) !== iaNombreArchivo($cv)) {
-        try {
-            $contenido = array_merge(
-                $contenido,
-                iaBloquesArchivo($baja, iaLeerAdjunto($baja), 'Documento de baja del último empleo')
-            );
-        } catch (IaEvaluacionException $e) {
-            // sin documento de baja
-        }
-    }
+    // El documento de baja no se manda a la IA: solo importa si lo adjuntó (ver abajo).
+    $tieneBaja = trim((string)($p['baja_adjunta'] ?? '')) !== '';
 
     $res = iaLlamarApi($contenido);
 
@@ -449,6 +455,22 @@ function iaEvaluarPostulante(array $p): array
             'puntaje'   => max(0, min(10, (int)($c['puntaje'] ?? 0))),
             'evidencia' => (string)($c['evidencia'] ?? ''),
         ];
+    }
+    foreach (IA_BONUS as $clave => [$nombre, $puntos]) {
+        $c = $res['criterios'][$clave] ?? [];
+        $criterios[$clave] = [
+            'nombre'    => $nombre,
+            'peso'      => 0,
+            'extra'     => $puntos,
+            'puntaje'   => max(0, min(10, (int)($c['puntaje'] ?? 0))),
+            'evidencia' => (string)($c['evidencia'] ?? ''),
+        ];
+    }
+    // Estabilidad: sin documento de baja adjunto se resta 1 punto (10 -> 9, 8 -> 7).
+    if (!$tieneBaja && $criterios['estabilidad']['puntaje'] >= 8) {
+        $criterios['estabilidad']['puntaje'] -= 1;
+        $criterios['estabilidad']['evidencia'] = rtrim($criterios['estabilidad']['evidencia'])
+            . ' No adjuntó documento de baja (-1).';
     }
     $legible = !empty($res['es_un_cv']) && !empty($res['cv_legible']);
     $alertas = array_values(array_filter(array_map('strval', (array)($res['alertas'] ?? []))));
