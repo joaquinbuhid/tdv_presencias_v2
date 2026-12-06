@@ -42,7 +42,7 @@ La tabla `postulantes` es compartida con el formulario publico de postulacion. L
 
 En `admin/postulantes.php` cada postulante puede tener un **puntaje de 0 a 100** calculado por IA (Claude, de Anthropic) a partir de su CV. Es orientativo: sirve para ordenar la lista, la decisión la toma RRHH.
 
-- **Evaluar**: botón 🤖 en la fila, **Evaluar con IA** en la barra de seleccionados, o **Evaluar pendientes** (todos los sin evaluar que coinciden con los filtros). Se evalúan de a uno y se puede detener.
+- **Analizar**: botón **Análisis con IA** en las acciones de cada fila (junto a Ver y Eliminar), **Análisis con IA** en la barra de seleccionados, o **Analizar pendientes con IA** (todos los sin analizar que coinciden con los filtros). Se analizan de a uno y se puede detener.
 - **Ordenar / filtrar**: "Ordenar por → Mayor puntaje IA", "Puntaje mínimo" y "Puntaje IA" (con puntaje / sin evaluar / no se pudo evaluar).
 - **Detalle** (botón Ver): puntaje de cada criterio con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
 
