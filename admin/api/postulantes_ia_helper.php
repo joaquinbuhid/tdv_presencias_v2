@@ -76,15 +76,19 @@ curso_habilitante — Curso habilitante de vigilador.
   10 figura en el CV o en los documentos · 6 el CV no lo menciona pero lo declaró en el
   formulario · 0 no figura en ningún lado.
 
-credencial — Credencial de vigilador vigente. No es obligatoria (la empresa la tramita).
-  10 figura en el CV o en los documentos · 6 solo declarada en el formulario · 0 no figura.
+credencial — Credencial de vigilador vigente. No es obligatoria (la empresa la tramita) y la
+empresa la corrobora después, así que alcanza con que se mencione: no hace falta número,
+fecha ni constancia.
+  10 se menciona en el CV, en los documentos o la declaró en el formulario · 0 no figura.
 
 estabilidad — Estabilidad laboral: que haya estado 1 año o más en cada empleo y que se haya
 ido en buenos términos, de forma comprobable (renuncia, fin de contrato, cierre de la empresa,
 carta de recomendación, documento de baja).
   10 todos los empleos de 1 año o más y hay constancia de salida en buenos términos
-  8 todos los empleos de 1 año o más, sin datos de cómo se fue
-  5 sin historial laboral para evaluar, o mezcla de empleos largos y cortos
+  9 todos los empleos de 1 año o más, sin datos de cómo se fue (solo se resta 1 punto)
+  7 hay más empleos de 1 año o más que empleos de meses (si además hay constancia de
+    salida en buenos términos, 8)
+  5 sin historial laboral para evaluar, o tantos empleos largos como cortos
   2 la mayoría de los empleos duraron menos de 1 año
   0 hay constancia de despido con causa
   Un despido sin causa, por cierre o por reducción de personal no se penaliza.
@@ -96,8 +100,11 @@ estudios — Estudios formales y capacitación (incluye estudios en curso).
   universitario completo, o varias capacitaciones útiles (primeros auxilios, RCP, matafuegos,
   CCTV, etc.).
 
-licencia — Licencia de conducir.
-  10 profesional · 8 particular o sin especificar la categoría · 0 no figura.
+licencia — Licencia de conducir. Casi nunca se pone en el CV: si trabajó de chofer,
+conductor, remisero, repartidor en vehículo, camionero o en otro puesto que exige manejar,
+se da por hecho que tiene licencia aunque no la mencione.
+  10 licencia profesional, o trabajó de chofer/conductor · 8 licencia particular o sin
+  especificar la categoría · 0 no figura ni hay trabajos de manejo.
 
 referencias — Referencias laborales comprobables.
   10 dos o más con nombre y teléfono o email · 6 una con datos de contacto · 3 "a pedido" o

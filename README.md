@@ -51,12 +51,12 @@ La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos 
 | Criterio | Prioridad |
 |---|---|
 | Curso habilitante | 5 |
-| Estabilidad laboral (1 año o más por empleo, salida en buenos términos) | 4 |
+| Estabilidad laboral (todos los empleos de 1 año o más = 9, 10 si además hay constancia de salida en buenos términos) | 4 |
 | Estudios y capacitación | 3 |
-| Licencia de conducir | 3 |
+| Licencia de conducir (si trabajó de chofer se da por hecha) | 3 |
 | Referencias comprobables | 3 |
 | Experiencia en seguridad (suma, pero no es requisito) | 2 |
-| Credencial vigente (suma, la tramita la empresa) | 2 |
+| Credencial vigente (alcanza con mencionarla; la empresa la corrobora) | 2 |
 
 - Se le indica a la IA que **no** tenga en cuenta edad, género, estado civil, hijos, nacionalidad, religión, salud, aspecto ni la foto. Tampoco se le envían nombre, DNI ni contacto: solo el CV, el documento de baja (si hay) y lo que declaró en el formulario sobre experiencia, curso, credencial, puesto y disponibilidad.
 - Formatos: PDF, JPG/PNG y DOCX. Los `.doc` (Word viejo) quedan como "Formato no soportado".
