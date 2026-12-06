@@ -51,15 +51,15 @@ La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos 
 | Criterio | Prioridad |
 |---|---|
 | Curso habilitante | 5 |
-| Estabilidad laboral (1 año o más por empleo, salida en buenos términos) | 4 |
+| Estabilidad laboral (todos los empleos de 1 año o más = 9, 10 si además hay constancia de salida en buenos términos) | 4 |
 | Estudios y capacitación | 3 |
-| Licencia de conducir | 3 |
+| Licencia de conducir (si trabajó de chofer se da por hecha) | 3 |
 | Referencias comprobables | 3 |
 | Experiencia en seguridad (suma, pero no es requisito) | 2 |
-| Credencial vigente (suma, la tramita la empresa) | 2 |
+| Credencial vigente (alcanza con mencionarla; la empresa la corrobora) | 2 |
 
 - Se le indica a la IA que **no** tenga en cuenta edad, género, estado civil, hijos, nacionalidad, religión, salud, aspecto ni la foto. Tampoco se le envían nombre, DNI ni contacto: solo el CV, el documento de baja (si hay) y lo que declaró en el formulario sobre experiencia, curso, credencial, puesto y disponibilidad.
-- Formatos: PDF, JPG/PNG y DOCX. Los `.doc` (Word viejo) quedan como "Formato no soportado".
+- Formatos: PDF, JPG/PNG y DOCX. El tipo se detecta por el contenido, no por la extensión (un PNG con nombre .jpg se lee igual). Las fotos de más de 5 MB o muy grandes se achican solas a 2000 px (necesita la extensión `gd`). Los `.doc` (Word viejo) quedan como "Formato no soportado".
 - Tabla `postulantes_evaluacion_ia` (migración `2026-12-06_postulantes_evaluacion_ia.sql`): puntaje, detalle por criterio, modelo, quién evaluó y cuándo. Sin la migración el listado funciona igual, sin puntaje.
 - Configuración (en `config/db.local.php` o variables de entorno, ver `config/ia.php`):
   - `ANTHROPIC_API_KEY` (obligatorio). Se crea en console.anthropic.com; cada CV evaluado tiene un costo por uso.

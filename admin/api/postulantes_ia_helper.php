@@ -76,15 +76,19 @@ curso_habilitante — Curso habilitante de vigilador.
   10 figura en el CV o en los documentos · 6 el CV no lo menciona pero lo declaró en el
   formulario · 0 no figura en ningún lado.
 
-credencial — Credencial de vigilador vigente. No es obligatoria (la empresa la tramita).
-  10 figura en el CV o en los documentos · 6 solo declarada en el formulario · 0 no figura.
+credencial — Credencial de vigilador vigente. No es obligatoria (la empresa la tramita) y la
+empresa la corrobora después, así que alcanza con que se mencione: no hace falta número,
+fecha ni constancia.
+  10 se menciona en el CV, en los documentos o la declaró en el formulario · 0 no figura.
 
 estabilidad — Estabilidad laboral: que haya estado 1 año o más en cada empleo y que se haya
 ido en buenos términos, de forma comprobable (renuncia, fin de contrato, cierre de la empresa,
 carta de recomendación, documento de baja).
   10 todos los empleos de 1 año o más y hay constancia de salida en buenos términos
-  8 todos los empleos de 1 año o más, sin datos de cómo se fue
-  5 sin historial laboral para evaluar, o mezcla de empleos largos y cortos
+  9 todos los empleos de 1 año o más, sin datos de cómo se fue (solo se resta 1 punto)
+  7 hay más empleos de 1 año o más que empleos de meses (si además hay constancia de
+    salida en buenos términos, 8)
+  5 sin historial laboral para evaluar, o tantos empleos largos como cortos
   2 la mayoría de los empleos duraron menos de 1 año
   0 hay constancia de despido con causa
   Un despido sin causa, por cierre o por reducción de personal no se penaliza.
@@ -96,8 +100,11 @@ estudios — Estudios formales y capacitación (incluye estudios en curso).
   universitario completo, o varias capacitaciones útiles (primeros auxilios, RCP, matafuegos,
   CCTV, etc.).
 
-licencia — Licencia de conducir.
-  10 profesional · 8 particular o sin especificar la categoría · 0 no figura.
+licencia — Licencia de conducir. Casi nunca se pone en el CV: si trabajó de chofer,
+conductor, remisero, repartidor en vehículo, camionero o en otro puesto que exige manejar,
+se da por hecho que tiene licencia aunque no la mencione.
+  10 licencia profesional, o trabajó de chofer/conductor · 8 licencia particular o sin
+  especificar la categoría · 0 no figura ni hay trabajos de manejo.
 
 referencias — Referencias laborales comprobables.
   10 dos o más con nombre y teléfono o email · 6 una con datos de contacto · 3 "a pedido" o
@@ -231,13 +238,74 @@ function iaDocxATexto(string $bytes): string
     return trim(preg_replace("/\n{3,}/", "\n\n", $texto));
 }
 
+/**
+ * Tipo real del archivo según sus primeros bytes. La extensión no alcanza: el formulario
+ * acepta, por ejemplo, un PNG con nombre .jpg, y la API rechaza la imagen si el tipo no coincide.
+ */
+function iaTipoReal(string $bytes, string $ext): string
+{
+    $ini = substr($bytes, 0, 16);
+    if (strncmp($ini, '%PDF', 4) === 0) return 'pdf';
+    if (strncmp($ini, "\x89PNG", 4) === 0) return 'image/png';
+    if (strncmp($ini, "\xFF\xD8\xFF", 3) === 0) return 'image/jpeg';
+    if (strncmp($ini, 'GIF8', 4) === 0) return 'image/gif';
+    if (strncmp($ini, 'RIFF', 4) === 0 && substr($ini, 8, 4) === 'WEBP') return 'image/webp';
+    if (strncmp($ini, "PK\x03\x04", 4) === 0) return 'docx';
+    if (strncmp($ini, "\xD0\xCF\x11\xE0", 4) === 0) return 'doc';
+    if (preg_match('/^\s*<(!doctype|html|\?xml|head|body)/i', $ini)) return 'html';
+    // Sin firma conocida: se confía en la extensión.
+    $porExt = ['pdf' => 'pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'docx' => 'docx', 'doc' => 'doc'];
+    return $porExt[$ext] ?? $ext;
+}
+
+/**
+ * Deja la imagen lista para la API: si pesa más de 5 MB o es muy grande (fotos de celular),
+ * la achica a 2000 px del lado mayor como JPEG. Devuelve [bytes, media_type].
+ */
+function iaPrepararImagen(string $bytes, string $mime): array
+{
+    $info = @getimagesizefromstring($bytes);
+    $lado = $info ? max($info[0], $info[1]) : 0;
+    if (strlen($bytes) <= IA_MAX_BYTES_IMAGEN && $lado > 0 && $lado <= 2500) {
+        return [$bytes, $mime];
+    }
+    if (!function_exists('imagecreatefromstring')) {
+        if (strlen($bytes) > IA_MAX_BYTES_IMAGEN) {
+            throw new IaEvaluacionException('La imagen supera los 5 MB y el servidor no tiene GD para achicarla.', 'no_soportado');
+        }
+        return [$bytes, $mime];
+    }
+    $img = @imagecreatefromstring($bytes);
+    if (!$img) {
+        throw new IaEvaluacionException('No se pudo abrir la imagen del CV.', 'no_soportado');
+    }
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $escala = min(1, 2000 / max($w, $h));
+    $nw = max(1, (int)round($w * $escala));
+    $nh = max(1, (int)round($h * $escala));
+    $dst = imagecreatetruecolor($nw, $nh);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // fondo blanco para PNG transparentes
+    imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    ob_start();
+    imagejpeg($dst, null, 85);
+    $out = ob_get_clean();
+    imagedestroy($img);
+    imagedestroy($dst);
+    if (strlen($out) > IA_MAX_BYTES_IMAGEN) {
+        throw new IaEvaluacionException('La imagen sigue superando los 5 MB después de achicarla.', 'no_soportado');
+    }
+    return [$out, 'image/jpeg'];
+}
+
 /** Bloques de contenido para la API a partir de un archivo. */
 function iaBloquesArchivo(string $ruta, string $bytes, string $titulo): array
 {
     $ext = strtolower(pathinfo(iaNombreArchivo($ruta), PATHINFO_EXTENSION));
+    $tipo = iaTipoReal($bytes, $ext);
     $intro = ['type' => 'text', 'text' => $titulo . ':'];
 
-    if ($ext === 'pdf') {
+    if ($tipo === 'pdf') {
         if (strlen($bytes) > IA_MAX_BYTES_PDF) {
             throw new IaEvaluacionException('El PDF supera los 32 MB.', 'no_soportado');
         }
@@ -246,25 +314,25 @@ function iaBloquesArchivo(string $ruta, string $bytes, string $titulo): array
             'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($bytes)],
         ]];
     }
-    if (in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
-        if (strlen($bytes) > IA_MAX_BYTES_IMAGEN) {
-            throw new IaEvaluacionException('La imagen supera los 5 MB.', 'no_soportado');
-        }
-        $mime = $ext === 'png' ? 'image/png' : 'image/jpeg';
+    if (strncmp($tipo, 'image/', 6) === 0) {
+        [$bytes, $mime] = iaPrepararImagen($bytes, $tipo);
         return [$intro, [
             'type' => 'image',
             'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => base64_encode($bytes)],
         ]];
     }
-    if ($ext === 'docx') {
+    if ($tipo === 'docx') {
         $texto = iaDocxATexto($bytes);
         if (mb_strlen($texto) < 30) {
             throw new IaEvaluacionException('El .docx no tiene texto legible.', 'no_soportado');
         }
         return [$intro, ['type' => 'text', 'text' => mb_substr($texto, 0, 60000)]];
     }
+    if ($tipo === 'html' || in_array($ext, ['htm', 'html'], true)) {
+        throw new IaEvaluacionException('El archivo no es un CV (el servidor devolvió una página web).');
+    }
     throw new IaEvaluacionException(
-        $ext === 'doc'
+        $tipo === 'doc'
             ? 'Formato .doc (Word viejo) no soportado: convertirlo a PDF o .docx.'
             : "Formato .{$ext} no soportado.",
         'no_soportado'
