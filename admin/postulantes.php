@@ -235,7 +235,7 @@ $esAdminReal = esAdminReal();
                 </select>
             </div>
             <div class="filter-actions">
-                <button type="button" class="btn btn-outline btn-sm" id="btnEvaluarPendientes" title="Evalúa con IA los CV de los postulantes sin evaluar que coinciden con los filtros">🤖 Evaluar pendientes</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnEvaluarPendientes" title="Evalúa con IA los CV de los postulantes sin evaluar que coinciden con los filtros">Analizar pendientes con IA</button>
                 <a class="btn btn-primary btn-sm" href="https://postulaciones.tdvsrl.com" target="_blank" rel="noopener">+ Agregar</a>
                 <button type="button" class="btn btn-outline btn-sm" id="btnLimpiar">Limpiar</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnExcel">Excel</button>
@@ -252,7 +252,7 @@ $esAdminReal = esAdminReal();
     <div class="panel" id="bulkActionsBar" style="display:none; justify-content:space-between; align-items:center; background:#ebf5fb; border:1px solid #aed6f1; padding:.8rem 1.2rem; margin-bottom:1rem; border-radius:10px;">
         <span style="font-weight:600; color:#1a5276;" id="bulkCountText">0 seleccionados</span>
         <div style="display:flex; gap:.5rem;">
-            <button type="button" class="btn btn-primary btn-sm" id="btnBulkIa" style="background:#8e44ad; border-color:#8e44ad;">🤖 Evaluar con IA</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnBulkIa" style="background:#8e44ad; border-color:#8e44ad;">Análisis con IA</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnBulkEmail" style="background:#3498db; border-color:#3498db;">✉️ Enviar Email</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnBulkExcel" style="background:#27ae60; border-color:#27ae60;">🟢 Exportar Excel</button>
             <button type="button" class="btn btn-danger btn-sm" id="btnBulkDelete">🔴 Eliminar seleccionados</button>
@@ -265,7 +265,7 @@ $esAdminReal = esAdminReal();
                 <tr>
                     <th style="width: 40px; text-align: center;"><input type="checkbox" id="selectAll"></th>
                     <th>Postulante</th>
-                    <th title="Puntaje de mérito calculado por IA a partir del CV (0 a 100). Orientativo.">Puntaje IA</th>
+                    <th title="Puntaje de mérito calculado por IA a partir del CV (0 a 100)">Puntaje IA</th>
                     <th>Contacto</th>
                     <th>Localidad</th>
                     <th>Puesto</th>
@@ -385,6 +385,7 @@ function render(items, total = items.length) {
                 <td>${esc(p.fecha_registro_fmt || '')}</td>
                 <td class="col-actions">
                     <div class="row-actions">
+                        <button class="btn btn-outline btn-sm" id="ia-btn-${Number(p.id)}" onclick="evaluarUno(${Number(p.id)})">Análisis con IA</button>
                         <button class="btn btn-outline btn-sm" onclick="toggleDetalle(${Number(p.id)})">Ver</button>
                         <button class="btn btn-danger btn-sm" onclick="eliminarPostulante(${Number(p.id)})">Eliminar</button>
                     </div>
@@ -462,28 +463,28 @@ function renderIaCelda(p) {
         return `<span class="ia-badge ${claseIa(d.puntaje)}" title="${escAttr(d.resumen)}">${d.puntaje}</span>`;
     }
     if (d.estado) {
-        return `<span class="ia-badge ia-gris" title="${escAttr(d.error || IA_ESTADOS[d.estado] || '')}">${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
+        return `<span class="ia-badge ia-gris" >${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
     }
-    return `<button class="btn btn-outline btn-sm" onclick="evaluarUno(${Number(p.id)})">🤖 Evaluar</button>`;
+    return '<span class="muted">Sin analizar</span>';
 }
 
 function renderIaDetalle(p) {
     const d = iaDatos(p);
     const id = Number(p.id);
-    const boton = `<button class="btn btn-outline btn-sm" onclick="evaluarUno(${id})">${d.estado ? '🤖 Volver a evaluar' : '🤖 Evaluar CV con IA'}</button>`;
+    const boton = `<button class="btn btn-outline btn-sm" onclick="evaluarUno(${id})">${d.estado ? 'Volver a analizar' : 'Análisis con IA'}</button>`;
     if (!d.estado) {
         return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
                 <div class="muted">Todavía no se evaluó el CV.</div>`;
     }
     if (d.puntaje == null && !d.detalle) {
         return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
-                <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}: ${esc(d.error)}</div>`;
+                <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}</div>`;
     }
     const crit = d.detalle && d.detalle.criterios ? Object.values(d.detalle.criterios) : [];
     crit.sort((a, b) => b.peso - a.peso);
     const filas = crit.map(c => `
         <div class="ia-crit">
-            <div><strong>${esc(c.nombre)}</strong> <span class="muted">prioridad ${Number(c.peso)}</span></div>
+            <div><strong>${esc(c.nombre)}</strong></div>
             <div style="display:flex; align-items:center; gap:.4rem;">
                 <div class="ia-bar" style="flex:1;"><span style="width:${Number(c.puntaje) * 10}%;"></span></div>
                 <strong>${Number(c.puntaje)}/10</strong>
@@ -499,7 +500,7 @@ function renderIaDetalle(p) {
         <div class="ia-head">
             <div style="display:flex; align-items:center; gap:.6rem;">
                 <div class="detail-label" style="margin:0;">Puntaje IA</div>${total}
-                <span class="muted">Evaluado ${esc(d.evaluado_en)} · orientativo, la decisión es de RRHH</span>
+                <span class="muted">Analizado ${esc(d.evaluado_en)}</span>
             </div>
             ${boton}
         </div>
@@ -524,6 +525,13 @@ async function evaluarId(id) {
 }
 
 function aplicarResultado(id, data) {
+    // Un error no pisa un análisis anterior que salió bien (el servidor tampoco lo pisa).
+    const previo = iaFila[id];
+    if (data.estado === 'error' && previo && ['ok', 'revisar'].includes(previo.ia_estado)) {
+        const celda = document.getElementById('ia-celda-' + id);
+        if (celda) celda.innerHTML = renderIaCelda(previo);
+        return;
+    }
     const p = {
         id,
         ia_puntaje: data.puntaje ?? null,
@@ -541,14 +549,18 @@ function aplicarResultado(id, data) {
 
 async function evaluarUno(id) {
     const celda = document.getElementById('ia-celda-' + id);
+    const btn = document.getElementById('ia-btn-' + id);
+    if (btn) { btn.disabled = true; btn.textContent = 'Analizando...'; }
     if (celda) celda.innerHTML = '<span class="muted">Leyendo CV...</span>';
     try {
         const data = await evaluarId(id);
         aplicarResultado(id, data);
-        if (!data.success && data.error) alert(data.error);
+        if (data.estado === 'error') alert('Error');
     } catch (e) {
         if (celda) celda.innerHTML = renderIaCelda(iaFila[id] || { id });
-        alert(e.message);
+        alert('Error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Análisis con IA'; }
     }
 }
 
@@ -562,7 +574,7 @@ async function evaluarLote(ids) {
     barra.style.display = 'flex';
     let ok = 0, fallidos = 0;
     for (let i = 0; i < ids.length && !iaCancelado; i++) {
-        texto.textContent = `🤖 Evaluando ${i + 1} de ${ids.length}... (${ok} con puntaje, ${fallidos} sin puntaje)`;
+        texto.textContent = `Analizando ${i + 1} de ${ids.length}... (${ok} con puntaje, ${fallidos} sin puntaje)`;
         const id = Number(ids[i]);
         try {
             const data = await evaluarId(id);
@@ -570,7 +582,7 @@ async function evaluarLote(ids) {
             if (data.puntaje != null) ok++; else fallidos++;
         } catch (e) {
             fallidos++;
-            if (/ANTHROPIC_API_KEY|migración|Sesión/.test(e.message)) { alert(e.message); break; }
+            if (/ANTHROPIC_API_KEY|migración|Sesión/.test(e.message)) { alert('Error'); break; }
         }
     }
     texto.textContent = `${iaCancelado ? 'Detenido' : 'Listo'}: ${ok} con puntaje, ${fallidos} sin puntaje.`;
@@ -591,7 +603,7 @@ document.getElementById('btnEvaluarPendientes').addEventListener('click', async 
         if (!res.ok) throw new Error(data.error || 'Error buscando pendientes');
         evaluarLote(data.ids || []);
     } catch (e) {
-        alert(e.message);
+        alert('Error');
     }
 });
 
