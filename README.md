@@ -38,6 +38,35 @@ Cambiar o eliminar el administrador inicial antes de produccion.
 
 La tabla `postulantes` es compartida con el formulario publico de postulacion. Los usuarios de backoffice, incluyendo `tipo=3` oficinista, pueden consultar y filtrar esos registros desde `admin/postulantes.php`.
 
+### Puntaje IA (orden de mérito)
+
+En `admin/postulantes.php` cada postulante puede tener un **puntaje de 0 a 100** calculado por IA (Claude, de Anthropic) a partir de su CV. Es orientativo: sirve para ordenar la lista, la decisión la toma RRHH.
+
+- **Evaluar**: botón 🤖 en la fila, **Evaluar con IA** en la barra de seleccionados, o **Evaluar pendientes** (todos los sin evaluar que coinciden con los filtros). Se evalúan de a uno y se puede detener.
+- **Ordenar / filtrar**: "Ordenar por → Mayor puntaje IA", "Puntaje mínimo" y "Puntaje IA" (con puntaje / sin evaluar / no se pudo evaluar).
+- **Detalle** (botón Ver): puntaje de cada criterio con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
+
+La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos (`IA_CRITERIOS` en `admin/api/postulantes_ia_helper.php`; la guía de puntajes está en `iaPrompt()` del mismo archivo):
+
+| Criterio | Prioridad |
+|---|---|
+| Curso habilitante | 5 |
+| Estabilidad laboral (1 año o más por empleo, salida en buenos términos) | 4 |
+| Estudios y capacitación | 3 |
+| Licencia de conducir | 3 |
+| Referencias comprobables | 3 |
+| Experiencia en seguridad (suma, pero no es requisito) | 2 |
+| Credencial vigente (suma, la tramita la empresa) | 2 |
+
+- Se le indica a la IA que **no** tenga en cuenta edad, género, estado civil, hijos, nacionalidad, religión, salud, aspecto ni la foto. Tampoco se le envían nombre, DNI ni contacto: solo el CV, el documento de baja (si hay) y lo que declaró en el formulario sobre experiencia, curso, credencial, puesto y disponibilidad.
+- Formatos: PDF, JPG/PNG y DOCX. Los `.doc` (Word viejo) quedan como "Formato no soportado".
+- Tabla `postulantes_evaluacion_ia` (migración `2026-12-06_postulantes_evaluacion_ia.sql`): puntaje, detalle por criterio, modelo, quién evaluó y cuándo. Sin la migración el listado funciona igual, sin puntaje.
+- Configuración (en `config/db.local.php` o variables de entorno, ver `config/ia.php`):
+  - `ANTHROPIC_API_KEY` (obligatorio). Se crea en console.anthropic.com; cada CV evaluado tiene un costo por uso.
+  - `IA_MODELO` (opcional, por defecto `claude-sonnet-5-5`).
+  - `POSTULANTES_UPLOADS_DIR` (opcional): carpeta `uploads/` del formulario si está en el mismo servidor; si no, los CV se descargan de `https://postulaciones.tdvsrl.com/uploads/`.
+- PHP necesita las extensiones `curl` y `zip` (para .docx).
+
 ## Retenciones
 
 `admin/retenciones.php` (menú **Administración → Retenciones**). Acceden los usuarios de backoffice (admin y oficinista).

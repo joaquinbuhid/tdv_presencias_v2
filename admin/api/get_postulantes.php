@@ -4,6 +4,7 @@ require_once __DIR__ . '/../auth.php';
 requireBackofficeApi();
 
 require_once '../../config/db.php';
+require_once __DIR__ . '/postulantes_ia_helper.php';
 
 function param(string $key): string {
     return trim($_GET[$key] ?? '');
@@ -31,6 +32,12 @@ $edad_hasta = param('edad_hasta');
 $genero = param('genero');
 $monotributista = param('monotributista');
 $tieneBaja = param('tiene_baja');
+// Puntaje IA: orden=puntaje ordena de mayor a menor; puntaje_min filtra; ia=pendiente|evaluado|sin_puntaje.
+$orden = param('orden');
+$puntajeMin = param('puntaje_min');
+$filtroIa = param('ia');
+// solo_ids=1: devuelve solo los ids (para evaluar en lote los que coinciden con los filtros).
+$soloIds = param('solo_ids') === '1';
 
 // Paginación: con ?page=N responde {items, total, page, per_page, pages}.
 // Sin ?page responde la lista como antes (compatibilidad).
@@ -126,6 +133,12 @@ if ($tieneBaja !== '') {
     }
 }
 
+if ($puntajeMin !== '' && (!ctype_digit($puntajeMin) || (int)$puntajeMin > 100)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'El puntaje mínimo debe ser un número de 0 a 100']);
+    exit;
+}
+
 if ($desde && $hasta && $desde > $hasta) {
     http_response_code(400);
     echo json_encode(['error' => 'La fecha desde no puede ser mayor que la fecha hasta']);
@@ -134,7 +147,38 @@ if ($desde && $hasta && $desde > $hasta) {
 
 try {
     $db = getDB();
-    $sql = "SELECT id, nombre_completo, dni, fecha_nacimiento, telefono, email,
+
+    // Sin la migración aplicada el listado funciona igual, sin puntaje.
+    $conIa = iaTablaExiste($db);
+    $from = "FROM postulantes";
+    $selectIa = "NULL AS ia_puntaje, NULL AS ia_estado, NULL AS ia_resumen, NULL AS ia_detalle, NULL AS ia_error, NULL AS ia_evaluado_en";
+    if ($conIa) {
+        $from .= " LEFT JOIN postulantes_evaluacion_ia ev ON ev.postulante_id = postulantes.id";
+        $selectIa = "ev.puntaje AS ia_puntaje, ev.estado AS ia_estado, ev.resumen AS ia_resumen,
+                     ev.detalle AS ia_detalle, ev.error AS ia_error,
+                     DATE_FORMAT(ev.evaluado_en, '%d/%m/%Y %H:%i') AS ia_evaluado_en";
+        if ($puntajeMin !== '') {
+            $where[] = "ev.puntaje >= ?";
+            $params[] = (int)$puntajeMin;
+        }
+        if ($filtroIa === 'pendiente') {
+            $where[] = "ev.postulante_id IS NULL";
+        } else if ($filtroIa === 'evaluado') {
+            $where[] = "ev.puntaje IS NOT NULL";
+        } else if ($filtroIa === 'sin_puntaje') {
+            $where[] = "ev.postulante_id IS NOT NULL AND ev.puntaje IS NULL";
+        }
+    }
+    $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+
+    if ($soloIds) {
+        $stmt = $db->prepare("SELECT postulantes.id $from $whereSql ORDER BY postulantes.fecha_registro DESC, postulantes.id DESC LIMIT 1000");
+        $stmt->execute($params);
+        echo json_encode(['ids' => array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))]);
+        exit;
+    }
+
+    $sql = "SELECT postulantes.id, nombre_completo, dni, fecha_nacimiento, telefono, email,
                    localidad_residencia, experiencia_seguridad, curso_habilitante,
                    credencial_vigente, disponibilidad_horaria, puesto_postula,
                    parte_track_seguridad, archivo_adjunto,
@@ -146,17 +190,18 @@ try {
                    END AS genero,
                    TIMESTAMPDIFF(YEAR, fecha_nacimiento, CURDATE()) AS edad,
                    DATE_FORMAT(fecha_registro, '%d/%m/%Y %H:%i') AS fecha_registro_fmt,
-                   fecha_registro
-            FROM postulantes";
+                   fecha_registro,
+                   $selectIa
+            $from $whereSql";
 
-    if ($where) {
-        $sql .= " WHERE " . implode(" AND ", $where);
+    if ($conIa && $orden === 'puntaje') {
+        $sql .= " ORDER BY ev.puntaje IS NULL, ev.puntaje DESC, postulantes.fecha_registro DESC, postulantes.id DESC";
+    } else {
+        $sql .= " ORDER BY postulantes.fecha_registro DESC, postulantes.id DESC";
     }
 
-    $sql .= " ORDER BY fecha_registro DESC, id DESC";
-
     if ($page > 0) {
-        $countSql = "SELECT COUNT(*) FROM postulantes" . ($where ? " WHERE " . implode(" AND ", $where) : "");
+        $countSql = "SELECT COUNT(*) $from $whereSql";
         $stmt = $db->prepare($countSql);
         $stmt->execute($params);
         $total = (int)$stmt->fetchColumn();
