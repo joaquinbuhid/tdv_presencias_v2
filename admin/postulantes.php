@@ -265,7 +265,7 @@ $esAdminReal = esAdminReal();
                 <tr>
                     <th style="width: 40px; text-align: center;"><input type="checkbox" id="selectAll"></th>
                     <th>Postulante</th>
-                    <th title="Puntaje de mérito calculado por IA a partir del CV (0 a 100). Orientativo.">Puntaje IA</th>
+                    <th title="Puntaje de mérito calculado por IA a partir del CV (0 a 100)">Puntaje IA</th>
                     <th>Contacto</th>
                     <th>Localidad</th>
                     <th>Puesto</th>
@@ -463,7 +463,7 @@ function renderIaCelda(p) {
         return `<span class="ia-badge ${claseIa(d.puntaje)}" title="${escAttr(d.resumen)}">${d.puntaje}</span>`;
     }
     if (d.estado) {
-        return `<span class="ia-badge ia-gris" title="${escAttr(d.error || IA_ESTADOS[d.estado] || '')}">${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
+        return `<span class="ia-badge ia-gris" >${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
     }
     return '<span class="muted">Sin analizar</span>';
 }
@@ -478,13 +478,13 @@ function renderIaDetalle(p) {
     }
     if (d.puntaje == null && !d.detalle) {
         return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
-                <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}: ${esc(d.error)}</div>`;
+                <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}</div>`;
     }
     const crit = d.detalle && d.detalle.criterios ? Object.values(d.detalle.criterios) : [];
     crit.sort((a, b) => b.peso - a.peso);
     const filas = crit.map(c => `
         <div class="ia-crit">
-            <div><strong>${esc(c.nombre)}</strong> <span class="muted">prioridad ${Number(c.peso)}</span></div>
+            <div><strong>${esc(c.nombre)}</strong></div>
             <div style="display:flex; align-items:center; gap:.4rem;">
                 <div class="ia-bar" style="flex:1;"><span style="width:${Number(c.puntaje) * 10}%;"></span></div>
                 <strong>${Number(c.puntaje)}/10</strong>
@@ -500,7 +500,7 @@ function renderIaDetalle(p) {
         <div class="ia-head">
             <div style="display:flex; align-items:center; gap:.6rem;">
                 <div class="detail-label" style="margin:0;">Puntaje IA</div>${total}
-                <span class="muted">Evaluado ${esc(d.evaluado_en)} · orientativo, la decisión es de RRHH</span>
+                <span class="muted">Analizado ${esc(d.evaluado_en)}</span>
             </div>
             ${boton}
         </div>
@@ -525,6 +525,13 @@ async function evaluarId(id) {
 }
 
 function aplicarResultado(id, data) {
+    // Un error no pisa un análisis anterior que salió bien (el servidor tampoco lo pisa).
+    const previo = iaFila[id];
+    if (data.estado === 'error' && previo && ['ok', 'revisar'].includes(previo.ia_estado)) {
+        const celda = document.getElementById('ia-celda-' + id);
+        if (celda) celda.innerHTML = renderIaCelda(previo);
+        return;
+    }
     const p = {
         id,
         ia_puntaje: data.puntaje ?? null,
@@ -548,10 +555,10 @@ async function evaluarUno(id) {
     try {
         const data = await evaluarId(id);
         aplicarResultado(id, data);
-        if (!data.success && data.error) alert(data.error);
+        if (data.estado === 'error') alert('Error');
     } catch (e) {
         if (celda) celda.innerHTML = renderIaCelda(iaFila[id] || { id });
-        alert(e.message);
+        alert('Error');
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Análisis con IA'; }
     }
@@ -575,7 +582,7 @@ async function evaluarLote(ids) {
             if (data.puntaje != null) ok++; else fallidos++;
         } catch (e) {
             fallidos++;
-            if (/ANTHROPIC_API_KEY|migración|Sesión/.test(e.message)) { alert(e.message); break; }
+            if (/ANTHROPIC_API_KEY|migración|Sesión/.test(e.message)) { alert('Error'); break; }
         }
     }
     texto.textContent = `${iaCancelado ? 'Detenido' : 'Listo'}: ${ok} con puntaje, ${fallidos} sin puntaje.`;
@@ -596,7 +603,7 @@ document.getElementById('btnEvaluarPendientes').addEventListener('click', async 
         if (!res.ok) throw new Error(data.error || 'Error buscando pendientes');
         evaluarLote(data.ids || []);
     } catch (e) {
-        alert(e.message);
+        alert('Error');
     }
 });
 

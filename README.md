@@ -40,11 +40,11 @@ La tabla `postulantes` es compartida con el formulario publico de postulacion. L
 
 ### Puntaje IA (orden de mérito)
 
-En `admin/postulantes.php` cada postulante puede tener un **puntaje de 0 a 100** calculado por IA (Claude, de Anthropic) a partir de su CV. Es orientativo: sirve para ordenar la lista, la decisión la toma RRHH.
+En `admin/postulantes.php` cada postulante puede tener un **puntaje de 0 a 100** calculado por IA (Claude, de Anthropic) a partir de su CV. Sirve para ordenar la lista antes de la entrevista.
 
 - **Analizar**: botón **Análisis con IA** en las acciones de cada fila (junto a Ver y Eliminar), **Análisis con IA** en la barra de seleccionados, o **Analizar pendientes con IA** (todos los sin analizar que coinciden con los filtros). Se analizan de a uno y se puede detener.
 - **Ordenar / filtrar**: "Ordenar por → Mayor puntaje IA", "Puntaje mínimo" y "Puntaje IA" (con puntaje / sin evaluar / no se pudo evaluar).
-- **Detalle** (botón Ver): puntaje de cada criterio con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
+- **Detalle** (botón Ver): puntaje de cada criterio (sin mostrar prioridades) con la evidencia que encontró la IA, resumen y alertas (por ejemplo, el CV contradice al formulario).
 
 La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos (`IA_CRITERIOS` en `admin/api/postulantes_ia_helper.php`; la guía de puntajes está en `iaPrompt()` del mismo archivo):
 
@@ -66,6 +66,7 @@ La IA puntúa cada criterio de 0 a 10 y el total lo calcula PHP con estos pesos 
   - `IA_MODELO` (opcional, por defecto `claude-sonnet-5-5`).
   - `POSTULANTES_UPLOADS_DIR` (opcional): carpeta `uploads/` del formulario si está en el mismo servidor; si no, los CV se descargan de `https://postulaciones.tdvsrl.com/uploads/`.
 - PHP necesita las extensiones `curl` y `zip` (para .docx).
+- En pantalla los errores se muestran solo como "Error". El motivo queda guardado en `postulantes_evaluacion_ia.error` para revisarlo.
 
 ## Retenciones
 
