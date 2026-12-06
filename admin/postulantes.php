@@ -28,7 +28,7 @@ $esAdminReal = esAdminReal();
         .filters label { font-size:.82rem; color:var(--text-muted); }
         .filters input,
         .filters select { font-size:.95rem; padding:.7rem .8rem; border-radius:8px; }
-        .filter-actions { display:flex; gap:.5rem; justify-content:flex-end; align-items:end; }
+        .filter-actions { display:flex; gap:.5rem; justify-content:flex-end; align-items:end; flex-wrap:wrap; grid-column:1 / -1; }
         .row-actions { display:flex; gap:.45rem; align-items:center; flex-wrap:nowrap; }
         .col-actions {
             position:sticky; right:0; z-index:1;
@@ -83,7 +83,24 @@ $esAdminReal = esAdminReal();
         .detail-value { color:var(--text); font-size:.86rem; word-break:break-word; }
         .empty { text-align:center; color:var(--text-muted); padding:2rem; }
         .counter { color:var(--text-muted); font-size:.88rem; }
+        .ia-badge { display:inline-flex; align-items:center; justify-content:center; min-width:2.6rem;
+            border-radius:8px; padding:.25rem .5rem; font-weight:800; font-size:.9rem; }
+        .ia-alto { background:#eafaf1; color:#1e8449; }
+        .ia-medio { background:#fef9e7; color:#9a7d0a; }
+        .ia-bajo { background:#fdecea; color:#c0392b; }
+        .ia-gris { background:var(--bg); color:var(--text-muted); font-size:.72rem; font-weight:700; }
+        .ia-box { grid-column:1 / -1; background:var(--bg); border-radius:8px; padding:.8rem .9rem; }
+        .ia-head { display:flex; justify-content:flex-start; align-items:center; gap:.8rem; flex-wrap:wrap; margin-bottom:.6rem; }
+        .ia-crit { display:grid; grid-template-columns: 210px 120px 1fr; gap:.6rem; align-items:center;
+            padding:.35rem 0; border-top:1px solid var(--border); font-size:.83rem; }
+        .ia-bar { height:8px; background:#e5e8e8; border-radius:4px; overflow:hidden; }
+        .ia-bar span { display:block; height:100%; background:var(--primary); }
+        .ia-alertas { margin:.5rem 0 0; padding-left:1.1rem; color:#9a7d0a; font-size:.82rem; }
+        .ia-progreso { display:none; align-items:center; gap:.8rem; justify-content:space-between;
+            background:#f4ecf7; border:1px solid #d7bde2; color:#5b2c6f; padding:.7rem 1.1rem; border-radius:10px; margin-bottom:1rem; }
         @media (max-width: 900px) {
+            .ia-crit { grid-template-columns: 1fr 100px; }
+            .ia-crit .ia-evid { grid-column:1 / -1; }
             .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .filter-actions { justify-content:flex-start; }
             .detail-box { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -197,7 +214,28 @@ $esAdminReal = esAdminReal();
                 <label for="hasta">Hasta</label>
                 <input type="date" id="hasta">
             </div>
+            <div class="form-group">
+                <label for="ia">Puntaje IA</label>
+                <select id="ia">
+                    <option value="">Todos</option>
+                    <option value="evaluado">Con puntaje</option>
+                    <option value="pendiente">Sin evaluar</option>
+                    <option value="sin_puntaje">No se pudo evaluar</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="puntaje_min">Puntaje mínimo</label>
+                <input type="number" id="puntaje_min" min="0" max="100" placeholder="0 a 100">
+            </div>
+            <div class="form-group">
+                <label for="orden">Ordenar por</label>
+                <select id="orden">
+                    <option value="">Más recientes</option>
+                    <option value="puntaje">Mayor puntaje IA</option>
+                </select>
+            </div>
             <div class="filter-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btnEvaluarPendientes" title="Evalúa con IA los CV de los postulantes sin evaluar que coinciden con los filtros">🤖 Evaluar pendientes</button>
                 <a class="btn btn-primary btn-sm" href="https://postulaciones.tdvsrl.com" target="_blank" rel="noopener">+ Agregar</a>
                 <button type="button" class="btn btn-outline btn-sm" id="btnLimpiar">Limpiar</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnExcel">Excel</button>
@@ -206,9 +244,15 @@ $esAdminReal = esAdminReal();
         </form>
     </section>
 
+    <div class="ia-progreso" id="iaProgreso">
+        <span id="iaProgresoTexto">Evaluando...</span>
+        <button type="button" class="btn btn-outline btn-sm" id="btnIaCancelar">Detener</button>
+    </div>
+
     <div class="panel" id="bulkActionsBar" style="display:none; justify-content:space-between; align-items:center; background:#ebf5fb; border:1px solid #aed6f1; padding:.8rem 1.2rem; margin-bottom:1rem; border-radius:10px;">
         <span style="font-weight:600; color:#1a5276;" id="bulkCountText">0 seleccionados</span>
         <div style="display:flex; gap:.5rem;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnBulkIa" style="background:#8e44ad; border-color:#8e44ad;">🤖 Evaluar con IA</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnBulkEmail" style="background:#3498db; border-color:#3498db;">✉️ Enviar Email</button>
             <button type="button" class="btn btn-primary btn-sm" id="btnBulkExcel" style="background:#27ae60; border-color:#27ae60;">🟢 Exportar Excel</button>
             <button type="button" class="btn btn-danger btn-sm" id="btnBulkDelete">🔴 Eliminar seleccionados</button>
@@ -221,6 +265,7 @@ $esAdminReal = esAdminReal();
                 <tr>
                     <th style="width: 40px; text-align: center;"><input type="checkbox" id="selectAll"></th>
                     <th>Postulante</th>
+                    <th title="Puntaje de mérito calculado por IA a partir del CV (0 a 100). Orientativo.">Puntaje IA</th>
                     <th>Contacto</th>
                     <th>Localidad</th>
                     <th>Puesto</th>
@@ -233,7 +278,7 @@ $esAdminReal = esAdminReal();
                 </tr>
             </thead>
             <tbody id="tbody">
-                <tr><td colspan="11" class="empty">Cargando postulantes...</td></tr>
+                <tr><td colspan="12" class="empty">Cargando postulantes...</td></tr>
             </tbody>
         </table>
     </div>
@@ -272,7 +317,7 @@ function valor(id) {
 }
 
 async function cargar(pagina = paginaActual) {
-    tbody.innerHTML = '<tr><td colspan="11" class="empty">Cargando postulantes...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" class="empty">Cargando postulantes...</td></tr>';
     counter.textContent = 'Cargando...';
     document.getElementById('selectAll').checked = false;
     actualizarSeleccion();
@@ -293,14 +338,14 @@ async function cargar(pagina = paginaActual) {
             window.scrollTo({ top: document.querySelector('.table-wrap').offsetTop, behavior: 'smooth' });
         });
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty" style="color:var(--danger);">${esc(e.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="empty" style="color:var(--danger);">${esc(e.message)}</td></tr>`;
         counter.textContent = 'Error';
     }
 }
 
 function paramsFiltros() {
     const params = new URLSearchParams();
-    ['q', 'experiencia_seguridad', 'curso_habilitante', 'credencial_vigente', 'disponibilidad_horaria', 'parte_track_seguridad', 'puesto_postula', 'edad_desde', 'edad_hasta', 'genero', 'desde', 'hasta', 'monotributista', 'tiene_baja'].forEach(id => {
+    ['q', 'experiencia_seguridad', 'curso_habilitante', 'credencial_vigente', 'disponibilidad_horaria', 'parte_track_seguridad', 'puesto_postula', 'edad_desde', 'edad_hasta', 'genero', 'desde', 'hasta', 'monotributista', 'tiene_baja', 'ia', 'puntaje_min', 'orden'].forEach(id => {
         const v = valor(id);
         if (v) params.set(id, v);
     });
@@ -310,7 +355,7 @@ function paramsFiltros() {
 function render(items, total = items.length) {
     counter.textContent = `${total} postulante${total === 1 ? '' : 's'}`;
     if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="11" class="empty">No hay postulantes para esos filtros.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="empty">No hay postulantes para esos filtros.</td></tr>';
         return;
     }
 
@@ -326,6 +371,7 @@ function render(items, total = items.length) {
                     <div class="name">${esc(p.nombre_completo)}</div>
                     <div class="muted">DNI ${esc(p.dni)} - Nac. ${fmtFecha(p.fecha_nacimiento)}${p.edad ? ` (${esc(p.edad)} años)` : ''}${genLabel}</div>
                 </td>
+                <td id="ia-celda-${Number(p.id)}" style="vertical-align:middle;">${renderIaCelda(p)}</td>
                 <td>
                     <div>${esc(p.telefono)}</div>
                     <div class="muted">${esc(p.email)}</div>
@@ -345,7 +391,7 @@ function render(items, total = items.length) {
                 </td>
             </tr>
             <tr class="detail-row" id="detalle-${Number(p.id)}">
-                <td colspan="11">
+                <td colspan="12">
                     <div class="detail-box">
                         <div class="detail-item">
                             <div class="detail-label">Fue parte de Track</div>
@@ -371,12 +417,183 @@ function render(items, total = items.length) {
                             <div class="detail-label">Telefono</div>
                             <div class="detail-value">${esc(p.telefono)}</div>
                         </div>
+                        <div class="ia-box" id="ia-detalle-${Number(p.id)}">${renderIaDetalle(p)}</div>
                     </div>
                 </td>
             </tr>
         `;
     }).join('');
 }
+
+// ---------- Puntaje IA ----------
+const iaFila = {}; // última fila conocida de cada postulante (para restaurar si falla)
+const IA_ESTADOS = {
+    sin_cv: 'Sin CV',
+    no_soportado: 'Formato no soportado',
+    revisar: 'Revisar a mano',
+    error: 'Error',
+};
+
+function iaDatos(p) {
+    let detalle = p.ia_detalle;
+    if (typeof detalle === 'string') {
+        try { detalle = JSON.parse(detalle); } catch (e) { detalle = null; }
+    }
+    return {
+        puntaje: p.ia_puntaje == null ? null : Number(p.ia_puntaje),
+        estado: p.ia_estado || null,
+        resumen: p.ia_resumen || '',
+        detalle: detalle || null,
+        error: p.ia_error || '',
+        evaluado_en: p.ia_evaluado_en || '',
+    };
+}
+
+function claseIa(puntaje) {
+    if (puntaje >= 70) return 'ia-alto';
+    if (puntaje >= 40) return 'ia-medio';
+    return 'ia-bajo';
+}
+
+function renderIaCelda(p) {
+    const d = iaDatos(p);
+    iaFila[p.id] = p;
+    if (d.puntaje != null) {
+        return `<span class="ia-badge ${claseIa(d.puntaje)}" title="${escAttr(d.resumen)}">${d.puntaje}</span>`;
+    }
+    if (d.estado) {
+        return `<span class="ia-badge ia-gris" title="${escAttr(d.error || IA_ESTADOS[d.estado] || '')}">${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
+    }
+    return `<button class="btn btn-outline btn-sm" onclick="evaluarUno(${Number(p.id)})">🤖 Evaluar</button>`;
+}
+
+function renderIaDetalle(p) {
+    const d = iaDatos(p);
+    const id = Number(p.id);
+    const boton = `<button class="btn btn-outline btn-sm" onclick="evaluarUno(${id})">${d.estado ? '🤖 Volver a evaluar' : '🤖 Evaluar CV con IA'}</button>`;
+    if (!d.estado) {
+        return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
+                <div class="muted">Todavía no se evaluó el CV.</div>`;
+    }
+    if (d.puntaje == null && !d.detalle) {
+        return `<div class="ia-head"><div class="detail-label" style="margin:0;">Puntaje IA</div>${boton}</div>
+                <div class="muted">${esc(IA_ESTADOS[d.estado] || d.estado)}: ${esc(d.error)}</div>`;
+    }
+    const crit = d.detalle && d.detalle.criterios ? Object.values(d.detalle.criterios) : [];
+    crit.sort((a, b) => b.peso - a.peso);
+    const filas = crit.map(c => `
+        <div class="ia-crit">
+            <div><strong>${esc(c.nombre)}</strong> <span class="muted">prioridad ${Number(c.peso)}</span></div>
+            <div style="display:flex; align-items:center; gap:.4rem;">
+                <div class="ia-bar" style="flex:1;"><span style="width:${Number(c.puntaje) * 10}%;"></span></div>
+                <strong>${Number(c.puntaje)}/10</strong>
+            </div>
+            <div class="ia-evid">${esc(c.evidencia)}</div>
+        </div>`).join('');
+    const alertas = d.detalle && d.detalle.alertas && d.detalle.alertas.length
+        ? `<ul class="ia-alertas">${d.detalle.alertas.map(a => `<li>⚠️ ${esc(a)}</li>`).join('')}</ul>` : '';
+    const total = d.puntaje != null
+        ? `<span class="ia-badge ${claseIa(d.puntaje)}">${d.puntaje}/100</span>`
+        : `<span class="ia-badge ia-gris">${esc(IA_ESTADOS[d.estado] || d.estado)}</span>`;
+    return `
+        <div class="ia-head">
+            <div style="display:flex; align-items:center; gap:.6rem;">
+                <div class="detail-label" style="margin:0;">Puntaje IA</div>${total}
+                <span class="muted">Evaluado ${esc(d.evaluado_en)} · orientativo, la decisión es de RRHH</span>
+            </div>
+            ${boton}
+        </div>
+        ${d.resumen ? `<div style="margin-bottom:.5rem;">${esc(d.resumen)}</div>` : ''}
+        ${filas}
+        ${alertas}`;
+}
+
+let iaCancelado = false;
+
+async function evaluarId(id) {
+    const res = await fetch('api/evaluar_postulante_ia.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+    });
+    if (res.status === 401) { location.href = '../index.php'; throw new Error('Sesión vencida'); }
+    let data;
+    try { data = await res.json(); } catch (e) { throw new Error('Respuesta inválida del servidor (HTTP ' + res.status + ')'); }
+    if (!res.ok) throw new Error(data.error || 'No se pudo evaluar');
+    return data;
+}
+
+function aplicarResultado(id, data) {
+    const p = {
+        id,
+        ia_puntaje: data.puntaje ?? null,
+        ia_estado: data.estado || 'error',
+        ia_resumen: data.resumen || '',
+        ia_detalle: data.detalle || null,
+        ia_error: data.error || '',
+        ia_evaluado_en: new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
+    };
+    const celda = document.getElementById('ia-celda-' + id);
+    if (celda) celda.innerHTML = renderIaCelda(p);
+    const det = document.getElementById('ia-detalle-' + id);
+    if (det) det.innerHTML = renderIaDetalle(p);
+}
+
+async function evaluarUno(id) {
+    const celda = document.getElementById('ia-celda-' + id);
+    if (celda) celda.innerHTML = '<span class="muted">Leyendo CV...</span>';
+    try {
+        const data = await evaluarId(id);
+        aplicarResultado(id, data);
+        if (!data.success && data.error) alert(data.error);
+    } catch (e) {
+        if (celda) celda.innerHTML = renderIaCelda(iaFila[id] || { id });
+        alert(e.message);
+    }
+}
+
+async function evaluarLote(ids) {
+    if (!ids.length) { alert('No hay postulantes para evaluar.'); return; }
+    if (!confirm(`Se van a evaluar ${ids.length} CV con IA (tarda unos segundos cada uno). ¿Continuar?`)) return;
+
+    const barra = document.getElementById('iaProgreso');
+    const texto = document.getElementById('iaProgresoTexto');
+    iaCancelado = false;
+    barra.style.display = 'flex';
+    let ok = 0, fallidos = 0;
+    for (let i = 0; i < ids.length && !iaCancelado; i++) {
+        texto.textContent = `🤖 Evaluando ${i + 1} de ${ids.length}... (${ok} con puntaje, ${fallidos} sin puntaje)`;
+        const id = Number(ids[i]);
+        try {
+            const data = await evaluarId(id);
+            aplicarResultado(id, data);
+            if (data.puntaje != null) ok++; else fallidos++;
+        } catch (e) {
+            fallidos++;
+            if (/ANTHROPIC_API_KEY|migración|Sesión/.test(e.message)) { alert(e.message); break; }
+        }
+    }
+    texto.textContent = `${iaCancelado ? 'Detenido' : 'Listo'}: ${ok} con puntaje, ${fallidos} sin puntaje.`;
+    setTimeout(() => { barra.style.display = 'none'; cargar(); }, 2500);
+}
+
+document.getElementById('btnIaCancelar').addEventListener('click', () => { iaCancelado = true; });
+
+document.getElementById('btnBulkIa').addEventListener('click', () => evaluarLote(idsSeleccionados()));
+
+document.getElementById('btnEvaluarPendientes').addEventListener('click', async () => {
+    const params = paramsFiltros();
+    params.set('ia', 'pendiente');
+    params.set('solo_ids', '1');
+    try {
+        const res = await fetch('api/get_postulantes.php?' + params.toString());
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error buscando pendientes');
+        evaluarLote(data.ids || []);
+    } catch (e) {
+        alert(e.message);
+    }
+});
 
 function toggleDetalle(id) {
     const row = document.getElementById('detalle-' + id);
