@@ -238,13 +238,74 @@ function iaDocxATexto(string $bytes): string
     return trim(preg_replace("/\n{3,}/", "\n\n", $texto));
 }
 
+/**
+ * Tipo real del archivo según sus primeros bytes. La extensión no alcanza: el formulario
+ * acepta, por ejemplo, un PNG con nombre .jpg, y la API rechaza la imagen si el tipo no coincide.
+ */
+function iaTipoReal(string $bytes, string $ext): string
+{
+    $ini = substr($bytes, 0, 16);
+    if (strncmp($ini, '%PDF', 4) === 0) return 'pdf';
+    if (strncmp($ini, "\x89PNG", 4) === 0) return 'image/png';
+    if (strncmp($ini, "\xFF\xD8\xFF", 3) === 0) return 'image/jpeg';
+    if (strncmp($ini, 'GIF8', 4) === 0) return 'image/gif';
+    if (strncmp($ini, 'RIFF', 4) === 0 && substr($ini, 8, 4) === 'WEBP') return 'image/webp';
+    if (strncmp($ini, "PK\x03\x04", 4) === 0) return 'docx';
+    if (strncmp($ini, "\xD0\xCF\x11\xE0", 4) === 0) return 'doc';
+    if (preg_match('/^\s*<(!doctype|html|\?xml|head|body)/i', $ini)) return 'html';
+    // Sin firma conocida: se confía en la extensión.
+    $porExt = ['pdf' => 'pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'docx' => 'docx', 'doc' => 'doc'];
+    return $porExt[$ext] ?? $ext;
+}
+
+/**
+ * Deja la imagen lista para la API: si pesa más de 5 MB o es muy grande (fotos de celular),
+ * la achica a 2000 px del lado mayor como JPEG. Devuelve [bytes, media_type].
+ */
+function iaPrepararImagen(string $bytes, string $mime): array
+{
+    $info = @getimagesizefromstring($bytes);
+    $lado = $info ? max($info[0], $info[1]) : 0;
+    if (strlen($bytes) <= IA_MAX_BYTES_IMAGEN && $lado > 0 && $lado <= 2500) {
+        return [$bytes, $mime];
+    }
+    if (!function_exists('imagecreatefromstring')) {
+        if (strlen($bytes) > IA_MAX_BYTES_IMAGEN) {
+            throw new IaEvaluacionException('La imagen supera los 5 MB y el servidor no tiene GD para achicarla.', 'no_soportado');
+        }
+        return [$bytes, $mime];
+    }
+    $img = @imagecreatefromstring($bytes);
+    if (!$img) {
+        throw new IaEvaluacionException('No se pudo abrir la imagen del CV.', 'no_soportado');
+    }
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $escala = min(1, 2000 / max($w, $h));
+    $nw = max(1, (int)round($w * $escala));
+    $nh = max(1, (int)round($h * $escala));
+    $dst = imagecreatetruecolor($nw, $nh);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // fondo blanco para PNG transparentes
+    imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    ob_start();
+    imagejpeg($dst, null, 85);
+    $out = ob_get_clean();
+    imagedestroy($img);
+    imagedestroy($dst);
+    if (strlen($out) > IA_MAX_BYTES_IMAGEN) {
+        throw new IaEvaluacionException('La imagen sigue superando los 5 MB después de achicarla.', 'no_soportado');
+    }
+    return [$out, 'image/jpeg'];
+}
+
 /** Bloques de contenido para la API a partir de un archivo. */
 function iaBloquesArchivo(string $ruta, string $bytes, string $titulo): array
 {
     $ext = strtolower(pathinfo(iaNombreArchivo($ruta), PATHINFO_EXTENSION));
+    $tipo = iaTipoReal($bytes, $ext);
     $intro = ['type' => 'text', 'text' => $titulo . ':'];
 
-    if ($ext === 'pdf') {
+    if ($tipo === 'pdf') {
         if (strlen($bytes) > IA_MAX_BYTES_PDF) {
             throw new IaEvaluacionException('El PDF supera los 32 MB.', 'no_soportado');
         }
@@ -253,25 +314,25 @@ function iaBloquesArchivo(string $ruta, string $bytes, string $titulo): array
             'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($bytes)],
         ]];
     }
-    if (in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
-        if (strlen($bytes) > IA_MAX_BYTES_IMAGEN) {
-            throw new IaEvaluacionException('La imagen supera los 5 MB.', 'no_soportado');
-        }
-        $mime = $ext === 'png' ? 'image/png' : 'image/jpeg';
+    if (strncmp($tipo, 'image/', 6) === 0) {
+        [$bytes, $mime] = iaPrepararImagen($bytes, $tipo);
         return [$intro, [
             'type' => 'image',
             'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => base64_encode($bytes)],
         ]];
     }
-    if ($ext === 'docx') {
+    if ($tipo === 'docx') {
         $texto = iaDocxATexto($bytes);
         if (mb_strlen($texto) < 30) {
             throw new IaEvaluacionException('El .docx no tiene texto legible.', 'no_soportado');
         }
         return [$intro, ['type' => 'text', 'text' => mb_substr($texto, 0, 60000)]];
     }
+    if ($tipo === 'html' || in_array($ext, ['htm', 'html'], true)) {
+        throw new IaEvaluacionException('El archivo no es un CV (el servidor devolvió una página web).');
+    }
     throw new IaEvaluacionException(
-        $ext === 'doc'
+        $tipo === 'doc'
             ? 'Formato .doc (Word viejo) no soportado: convertirlo a PDF o .docx.'
             : "Formato .{$ext} no soportado.",
         'no_soportado'
