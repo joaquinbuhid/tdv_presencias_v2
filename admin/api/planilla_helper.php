@@ -1,23 +1,11 @@
 <?php
 /**
- * Utilidades de Pagos a vigiladores: CSRF, autor, parseo de montos y un generador de .xlsx simple.
+ * Utilidades compartidas del backoffice: autor de la accion, parseo de montos
+ * y un generador de .xlsx simple. Las usa Descuentos (antes vivian en Pagos a vigiladores).
  */
 
-function pagosCsrf(): string
-{
-    if (empty($_SESSION['pagos_csrf'])) {
-        $_SESSION['pagos_csrf'] = bin2hex(random_bytes(16));
-    }
-    return $_SESSION['pagos_csrf'];
-}
-
-function pagosCsrfOk(?string $t): bool
-{
-    return is_string($t) && !empty($_SESSION['pagos_csrf']) && hash_equals($_SESSION['pagos_csrf'], $t);
-}
-
 /** Quién está haciendo la acción: [id_empleado, nombre]. */
-function pagosAutor(): array
+function autorActual(): array
 {
     $id = isset($_SESSION['empleado_id']) ? (int)$_SESSION['empleado_id'] : 0;
     return [$id ?: null, $_SESSION['nombre_completo'] ?? null];
@@ -27,7 +15,7 @@ function pagosAutor(): array
  * Acepta "125000", "125000.50", "125.000", "125.000,50", "$ 125.000".
  * Devuelve null si está vacío y false si no es un monto válido.
  */
-function pagosParsearMonto(string $v): float|null|false
+function planillaParsearMonto(string $v): float|null|false
 {
     $v = str_replace([' ', '$', "\u{00A0}"], '', trim($v));
     if ($v === '') return null;
@@ -44,12 +32,12 @@ function pagosParsearMonto(string $v): float|null|false
  * Descarga un .xlsx sin estilos. $hojas = ['Nombre hoja' => ['filas' => [[...], ...], 'anchos' => [30, 14, ...]]]
  * Valores float/int se guardan como número; null como celda vacía; el resto como texto.
  */
-function pagosDescargarXlsx(string $archivo, array $hojas): never
+function descargarXlsx(string $archivo, array $hojas): never
 {
     $x = fn(string $s) => htmlspecialchars($s, ENT_QUOTES | ENT_XML1, 'UTF-8');
     $col = function (int $i): string { $s = ''; for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s; return $s; };
 
-    $tmp = tempnam(sys_get_temp_dir(), 'pag');
+    $tmp = tempnam(sys_get_temp_dir(), 'xls');
     $zip = new ZipArchive();
     $zip->open($tmp, ZipArchive::OVERWRITE);
 
