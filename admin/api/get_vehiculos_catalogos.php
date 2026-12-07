@@ -8,7 +8,7 @@ requireBackofficeApi();
 
 try {
     $db = getDB();
-    $tipos = $db->query("SELECT id_tipo, nombre, abreviatura FROM tipo_vehiculo ORDER BY nombre")->fetchAll();
+    $tipos = $db->query("SELECT id_tipo, nombre, abreviatura, motorizado FROM tipo_vehiculo ORDER BY nombre")->fetchAll();
     foreach ($tipos as &$t) {
         $t['proximo_codigo'] = vehiculosSiguienteCodigo($db, $t['abreviatura']);
     }

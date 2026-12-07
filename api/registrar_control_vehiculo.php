@@ -44,7 +44,11 @@ if (!$idVehiculo) responder(['error' => 'Seleccione un vehículo.'], 400);
 if (!$idTipo)     responder(['error' => 'Indique si es una entrega o una recepción.'], 400);
 if (!is_array($checkRecibido)) responder(['error' => 'Complete el checklist.'], 400);
 
-$stmt = $db->prepare("SELECT id_vehiculo, codigo_vehiculo FROM vehiculos WHERE id_vehiculo = ? AND activo = 1");
+$stmt = $db->prepare(
+    "SELECT v.id_vehiculo, v.codigo_vehiculo, t.motorizado
+     FROM vehiculos v JOIN tipo_vehiculo t ON t.id_tipo = v.tipo_vehiculo
+     WHERE v.id_vehiculo = ? AND v.activo = 1"
+);
 $stmt->execute([$idVehiculo]);
 $vehiculo = $stmt->fetch();
 if (!$vehiculo) responder(['error' => 'Vehículo no encontrado o dado de baja.'], 404);
@@ -56,9 +60,14 @@ if (!$tipo) responder(['error' => 'Tipo de novedad no válido.'], 400);
 
 // ---- Checklist: todos los items son obligatorios ("na" = No aplica) ----
 $checklist = vehiculosChecklist();
+$soloMotor = (int)$vehiculo['motorizado'] ? [] : array_flip(vehiculosItemsSoloMotor());
 $valores = [];
 $faltantes = [];
 foreach ($checklist as $campo => $texto) {
+    if (isset($soloMotor[$campo])) {
+        $valores[$campo] = null;   // sin motor: no aplica
+        continue;
+    }
     if (!array_key_exists($campo, $checkRecibido)) {
         $faltantes[] = $texto;
         continue;

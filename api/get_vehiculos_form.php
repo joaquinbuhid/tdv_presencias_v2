@@ -24,8 +24,8 @@ if (!vehiculosPuedeRegistrar($db, $empleadoId)) {
 
 try {
     $vehiculos = $db->query(
-        "SELECT v.id_vehiculo, v.codigo_vehiculo, v.marca, v.modelo, v.patente, v.color,
-                t.nombre AS tipo_nombre,
+        "SELECT v.id_vehiculo, v.codigo_vehiculo, v.marca, v.modelo, v.patente, v.patente_en_tramite, v.color,
+                t.nombre AS tipo_nombre, t.motorizado,
                 ult.fecha_control AS ult_fecha, ult.hora_control AS ult_hora,
                 tn.nombre AS ult_tipo, e.nombre AS ult_vigilador
          FROM vehiculos v
@@ -59,4 +59,5 @@ echo json_encode([
     'tipos'     => $tipos,
     'checklist' => $checklist,
     'max_fotos' => VEHICULOS_MAX_FOTOS,
+    'solo_motor' => vehiculosItemsSoloMotor(),
 ]);

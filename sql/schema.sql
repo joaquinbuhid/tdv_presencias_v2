@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS tipo_vehiculo (
   nombre varchar(40) NOT NULL,
   abreviatura varchar(5) NOT NULL,
   descripcion text DEFAULT NULL,
+  motorizado tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (id_tipo),
   UNIQUE KEY uq_tipo_vehiculo_abrev (abreviatura)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -219,6 +220,11 @@ INSERT INTO tipo_vehiculo (nombre, abreviatura, descripcion)
 SELECT 'Moto', 'MOT', 'Motocicleta'
 WHERE NOT EXISTS (SELECT 1 FROM tipo_vehiculo WHERE abreviatura = 'MOT');
 
+-- Sin motor: no lleva patente ni VTV.
+INSERT INTO tipo_vehiculo (nombre, abreviatura, descripcion, motorizado)
+SELECT 'Bicicleta', 'BIC', 'Bicicleta', 0
+WHERE NOT EXISTS (SELECT 1 FROM tipo_vehiculo WHERE abreviatura = 'BIC');
+
 CREATE TABLE IF NOT EXISTS vehiculos (
   id_vehiculo int(11) NOT NULL AUTO_INCREMENT,
   codigo_vehiculo varchar(20) NOT NULL,
@@ -227,6 +233,7 @@ CREATE TABLE IF NOT EXISTS vehiculos (
   modelo varchar(60) DEFAULT NULL,
   descripcion text DEFAULT NULL,
   patente varchar(15) DEFAULT NULL,
+  patente_en_tramite tinyint(1) NOT NULL DEFAULT 0,
   empresa_id int(11) DEFAULT NULL,
   objetivo_id int(11) DEFAULT NULL,
   color varchar(30) DEFAULT NULL,

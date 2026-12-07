@@ -42,6 +42,14 @@ function vehiculosChecklist(): array {
 }
 
 /**
+ * Items que solo aplican a vehiculos con motor. En los vehiculos sin motor
+ * (tipo_vehiculo.motorizado = 0, ej. bicicletas) se guardan como No aplica.
+ */
+function vehiculosItemsSoloMotor(): array {
+    return ['encendido', 'tablero', 'aceite_motor', 'tanque_nafta'];
+}
+
+/**
  * Puntaje de 0 a 100: Bien = 1, Regular = 0.5, Mal = 0. Los "No aplica" (null) no cuentan.
  * Devuelve null si todos los items son "No aplica".
  */

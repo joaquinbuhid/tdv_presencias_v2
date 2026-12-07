@@ -9,7 +9,7 @@ try {
     $db = getDB();
     $rows = $db->query(
         "SELECT v.id_vehiculo, v.codigo_vehiculo, v.tipo_vehiculo, t.nombre AS tipo_nombre,
-                v.marca, v.modelo, v.descripcion, v.patente, v.color,
+                v.marca, v.modelo, v.descripcion, v.patente, v.patente_en_tramite, v.color, t.motorizado,
                 v.empresa_id, em.nombre AS empresa_nombre,
                 v.objetivo_id, o.nombre AS objetivo_nombre,
                 v.fecha_venc_seguro, v.fecha_venc_patente, v.fecha_venc_VTV, v.activo,
