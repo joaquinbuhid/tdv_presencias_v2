@@ -35,6 +35,7 @@ requireBackofficePage();
         .pill-malo    { background:#fdecea;color:#c0392b; }
         .pill-nd      { background:#f0f2f5;color:var(--text-muted); }
         .pill-baja    { background:#f0f2f5;color:var(--text-muted); }
+        .pill-tramite { background:#fef5e7;color:#b9770e; }
 
         .venc-ok   { color:var(--text); }
         .venc-prox { color:#b9770e;font-weight:700; }
@@ -174,7 +175,13 @@ requireBackofficePage();
                 <div class="form-group"><label for="vColor">Color</label><input type="text" id="vColor" maxlength="30"></div>
             </div>
             <div class="form-row">
-                <div class="form-group"><label for="vPatente">Patente</label><input type="text" id="vPatente" maxlength="15" placeholder="Ej: A123BCD" style="text-transform:uppercase;"></div>
+                <div class="form-group" id="vPatenteWrap">
+                    <label for="vPatente">Patente</label>
+                    <input type="text" id="vPatente" maxlength="15" placeholder="Ej: A123BCD" style="text-transform:uppercase;">
+                    <label style="display:flex;gap:.45rem;align-items:center;font-weight:400;font-size:.85rem;margin:.4rem 0 0;">
+                        <input type="checkbox" id="vEnTramite" style="width:auto;"> Patente en trámite
+                    </label>
+                </div>
                 <div class="form-group"><label for="vEmpresa">Empresa</label><select id="vEmpresa"><option value="">—</option></select></div>
             </div>
             <div class="form-group">
@@ -187,8 +194,8 @@ requireBackofficePage();
             </div>
             <div class="form-row-3">
                 <div class="form-group"><label for="vVencSeguro">Venc. seguro</label><input type="date" id="vVencSeguro"></div>
-                <div class="form-group"><label for="vVencPatente">Venc. patente</label><input type="date" id="vVencPatente"></div>
-                <div class="form-group"><label for="vVencVTV">Venc. VTV</label><input type="date" id="vVencVTV"></div>
+                <div class="form-group" id="vVencPatenteWrap"><label for="vVencPatente">Venc. patente</label><input type="date" id="vVencPatente"></div>
+                <div class="form-group" id="vVencVTVWrap"><label for="vVencVTV">Venc. VTV</label><input type="date" id="vVencVTV"></div>
             </div>
             <div class="form-group" id="vActivoWrap" style="display:none;">
                 <label style="display:flex;gap:.5rem;align-items:center;font-weight:600;">
@@ -231,7 +238,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['fDesde', 'fHasta', 'fVehiculo', 'fTipo'].forEach(id =>
         document.getElementById(id).addEventListener('change', cargarMovimientos));
     document.getElementById('formVehiculo').addEventListener('submit', guardarVehiculo);
-    document.getElementById('vTipo').addEventListener('change', actualizarCodigoPreview);
+    document.getElementById('vTipo').addEventListener('change', () => { actualizarCodigoPreview(); actualizarCamposTipo(); });
+    document.getElementById('vEnTramite').addEventListener('change', actualizarCamposTipo);
     document.getElementById('tablaMov').addEventListener('click', e => {
         const f = e.target.closest('[data-foto-control]');
         if (f) return abrirVisor(fotosPorControl[f.dataset.fotoControl] || [], Number(f.dataset.fotoI));
@@ -304,7 +312,7 @@ function filaMovimiento(m) {
         <td>${pillTipo(m.tipo_nombre)}</td>
         <td style="white-space:nowrap;">${fechaCorta(m.fecha_control)} <span class="muted">${esc(m.hora_control.substr(0,5))} hs</span></td>
         <td>${esc(m.vigilador)}</td>
-        <td><strong>${esc(m.codigo_vehiculo)}</strong><br><span class="muted">${esc([m.marca, m.modelo].filter(Boolean).join(' '))}${m.patente ? ' · ' + esc(m.patente) : ''}</span></td>
+        <td><strong>${esc(m.codigo_vehiculo)}</strong><br><span class="muted">${esc([m.marca, m.modelo].filter(Boolean).join(' '))}${Number(m.patente_en_tramite) ? ' · Patente en trámite' : (m.patente ? ' · ' + esc(m.patente) : '')}</span></td>
         <td>${pillEstado(m.estado, m.puntuacion)}</td>
         <td class="obs-cell">${obs ? esc(obs) : '<span class="muted">—</span>'}</td>
         <td>${miniaturas(m)}</td>
@@ -346,7 +354,7 @@ async function verDetalle(id) {
                 <div><span class="k">Fecha y hora:</span> ${fechaCorta(d.fecha)} ${esc(d.hora.substr(0,5))} hs</div>
                 <div><span class="k">Vigilador:</span> ${esc(d.vigilador)}</div>
                 <div><span class="k">Vehículo:</span> ${esc(v.tipo)} ${esc([v.marca, v.modelo].filter(Boolean).join(' '))}</div>
-                <div><span class="k">Patente:</span> ${esc(v.patente || '—')}</div>
+                <div><span class="k">Patente:</span> ${htmlPatente(v)}</div>
                 <div><span class="k">Estado general:</span> ${pillEstado(d.estado, d.puntaje)}</div>
             </div>
             <div class="det-sub">Checklist</div>
@@ -440,7 +448,7 @@ async function cargarVehiculos() {
                     <td style="white-space:nowrap;"><strong>${esc(v.codigo_vehiculo)}</strong>${Number(v.activo) ? '' : ' <span class="pill pill-baja">Baja</span>'}
                         <br><button class="btn-copy" style="margin:.3rem 0 0;" data-editar="${Number(v.id_vehiculo)}">&#9998; Editar</button></td>
                     <td>${esc(v.tipo_nombre)}<br><span class="muted">${esc([v.marca, v.modelo, v.color].filter(Boolean).join(' · '))}</span></td>
-                    <td>${esc(v.patente || '—')}</td>
+                    <td style="white-space:nowrap;">${htmlPatente(v)}</td>
                     <td>${esc(v.empresa_nombre || '—')}<br><span class="muted">${esc(v.objetivo_nombre || '')}</span></td>
                     <td>${venc(v.fecha_venc_seguro)}</td>
                     <td>${venc(v.fecha_venc_patente)}</td>
@@ -499,6 +507,7 @@ function abrirModalVehiculo(id) {
         document.getElementById('vModelo').value = v.modelo || '';
         document.getElementById('vColor').value = v.color || '';
         document.getElementById('vPatente').value = v.patente || '';
+        document.getElementById('vEnTramite').checked = !!Number(v.patente_en_tramite);
         document.getElementById('vEmpresa').value = v.empresa_id || '';
         document.getElementById('vObjetivo').value = v.objetivo_id || '';
         document.getElementById('vDescripcion').value = v.descripcion || '';
@@ -511,7 +520,29 @@ function abrirModalVehiculo(id) {
         document.getElementById('vCodigoHint').textContent = 'Se asigna automáticamente al guardar.';
         actualizarCodigoPreview();
     }
+    actualizarCamposTipo();
     document.getElementById('modalVehiculo').classList.add('open');
+}
+
+// Bicicletas (sin motor): sin patente ni VTV. Patente en tramite: sin numero ni vencimiento.
+function actualizarCamposTipo() {
+    const t = catalogos.tipos.find(x => String(x.id_tipo) === document.getElementById('vTipo').value);
+    const motor = !t || Number(t.motorizado) === 1;
+    const enTramite = document.getElementById('vEnTramite').checked;
+    document.getElementById('vPatenteWrap').style.display = motor ? '' : 'none';
+    document.getElementById('vVencVTVWrap').style.display = motor ? '' : 'none';
+    document.getElementById('vVencPatenteWrap').style.display = motor && !enTramite ? '' : 'none';
+    const pat = document.getElementById('vPatente');
+    pat.disabled = enTramite;
+    if (enTramite) pat.value = '';
+    pat.placeholder = enTramite ? 'En trámite' : 'Ej: A123BCD';
+}
+
+// Texto de patente para tablas y detalle.
+function htmlPatente(x) {
+    if (x.motorizado !== undefined && Number(x.motorizado) === 0) return '<span class="muted">No lleva</span>';
+    if (Number(x.patente_en_tramite)) return '<span class="pill pill-tramite">En trámite</span>';
+    return esc(x.patente || '—');
 }
 
 function actualizarCodigoPreview() {
@@ -537,7 +568,9 @@ async function guardarVehiculo(e) {
             id,
             tipo_vehiculo: val('vTipo'),
             marca: val('vMarca'), modelo: val('vModelo'), color: val('vColor'),
-            patente: val('vPatente'), empresa_id: val('vEmpresa'), objetivo_id: val('vObjetivo'),
+            patente: val('vPatente'),
+            patente_en_tramite: document.getElementById('vEnTramite').checked ? 1 : 0,
+            empresa_id: val('vEmpresa'), objetivo_id: val('vObjetivo'),
             descripcion: val('vDescripcion'),
             fecha_venc_seguro: val('vVencSeguro'), fecha_venc_patente: val('vVencPatente'), fecha_venc_VTV: val('vVencVTV'),
             activo: document.getElementById('vActivo').checked ? 1 : 0,

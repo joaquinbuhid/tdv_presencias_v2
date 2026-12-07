@@ -42,6 +42,7 @@ $campos = [
     'modelo'             => $texto('modelo', 60),
     'descripcion'        => $texto('descripcion', 2000),
     'patente'            => ($p = $texto('patente', 15)) !== null ? strtoupper(str_replace(' ', '', $p)) : null,
+    'patente_en_tramite' => !empty($data['patente_en_tramite']) ? 1 : 0,
     'empresa_id'         => $entero('empresa_id'),
     'objetivo_id'        => $entero('objetivo_id'),
     'color'              => $texto('color', 30),
@@ -58,6 +59,35 @@ if (!$campos['marca'] && !$campos['modelo']) {
 try {
     $db = getDB();
 
+    // Tipo del vehiculo: al crear viene en el pedido; al editar es el ya guardado (no se cambia).
+    if ($id) {
+        $stmt = $db->prepare(
+            "SELECT t.id_tipo, t.abreviatura, t.motorizado
+             FROM vehiculos v JOIN tipo_vehiculo t ON t.id_tipo = v.tipo_vehiculo
+             WHERE v.id_vehiculo = ?"
+        );
+        $stmt->execute([$id]);
+    } else {
+        $stmt = $db->prepare("SELECT id_tipo, abreviatura, motorizado FROM tipo_vehiculo WHERE id_tipo = ?");
+        $stmt->execute([$entero('tipo_vehiculo')]);
+    }
+    $tipo = $stmt->fetch();
+    if (!$tipo) {
+        responder(['error' => $id ? 'Vehículo no encontrado' : 'Seleccione el tipo de vehículo.'], $id ? 404 : 400);
+    }
+
+    // Sin motor (bicicleta): no lleva patente ni VTV.
+    if (!(int)$tipo['motorizado']) {
+        $campos['patente'] = null;
+        $campos['patente_en_tramite'] = 0;
+        $campos['fecha_venc_patente'] = null;
+        $campos['fecha_venc_VTV'] = null;
+    } elseif ($campos['patente_en_tramite']) {
+        // Patente en tramite: todavia no hay numero.
+        $campos['patente'] = null;
+        $campos['fecha_venc_patente'] = null;
+    }
+
     if ($campos['patente'] !== null) {
         $stmt = $db->prepare("SELECT codigo_vehiculo FROM vehiculos WHERE patente = ? AND id_vehiculo <> ?");
         $stmt->execute([$campos['patente'], $id]);
@@ -73,15 +103,11 @@ try {
         $stmt = $db->prepare("SELECT codigo_vehiculo FROM vehiculos WHERE id_vehiculo = ?");
         $stmt->execute([$id]);
         $codigo = $stmt->fetchColumn();
-        if (!$codigo) responder(['error' => 'Vehículo no encontrado'], 404);
         responder(['success' => true, 'id' => $id, 'codigo' => $codigo, 'accion' => 'actualizado']);
     }
 
-    $tipoId = $entero('tipo_vehiculo');
-    $stmt = $db->prepare("SELECT abreviatura FROM tipo_vehiculo WHERE id_tipo = ?");
-    $stmt->execute([$tipoId]);
-    $abrev = $stmt->fetchColumn();
-    if (!$abrev) responder(['error' => 'Seleccione el tipo de vehículo.'], 400);
+    $tipoId = (int)$tipo['id_tipo'];
+    $abrev  = $tipo['abreviatura'];
 
     $cols = implode(', ', array_keys($campos));
     $ph   = implode(', ', array_fill(0, count($campos), '?'));

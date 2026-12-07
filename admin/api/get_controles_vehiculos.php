@@ -19,7 +19,7 @@ if (!empty($_GET['id_tipo']))     { $where[] = 'c.id_tipo_novedad = ?'; $params[
 
 $sql = "SELECT c.id_control, c.fecha_control, c.hora_control, c.puntuacion, c.observaciones, c.desperfectos,
                tn.nombre AS tipo_nombre, e.nombre AS vigilador,
-               v.codigo_vehiculo, v.marca, v.modelo, v.patente,
+               v.codigo_vehiculo, v.marca, v.modelo, v.patente, v.patente_en_tramite,
                (SELECT GROUP_CONCAT(f.id_foto ORDER BY f.id_foto) FROM fotos_control_vehiculo f WHERE f.id_control = c.id_control) AS ids_fotos
         FROM control_vehiculos c
         JOIN tipo_novedad_vehiculo tn ON tn.id_tipo = c.id_tipo_novedad

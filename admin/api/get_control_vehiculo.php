@@ -17,7 +17,8 @@ try {
     $db = getDB();
     $stmt = $db->prepare(
         "SELECT c.*, tn.nombre AS tipo_nombre, e.nombre AS vigilador,
-                v.codigo_vehiculo, v.marca, v.modelo, v.patente, t.nombre AS tipo_vehiculo_nombre
+                v.codigo_vehiculo, v.marca, v.modelo, v.patente, v.patente_en_tramite,
+                t.nombre AS tipo_vehiculo_nombre, t.motorizado
          FROM control_vehiculos c
          JOIN tipo_novedad_vehiculo tn ON tn.id_tipo = c.id_tipo_novedad
          JOIN empleados e ON e.id_empleado = c.id_empleado
@@ -55,6 +56,8 @@ try {
             'marca'   => $c['marca'],
             'modelo'  => $c['modelo'],
             'patente' => $c['patente'],
+            'patente_en_tramite' => (int)$c['patente_en_tramite'],
+            'motorizado' => (int)$c['motorizado'],
         ],
         'checklist'      => $items,
         'puntaje'        => $puntaje,

@@ -215,6 +215,8 @@ let respuestas = {};
 let tipoSel = null;
 let fotos = [];          // [{ file, url }]
 let maxFotos = 10;
+let soloMotor = [];      // items que no aplican a vehiculos sin motor (bicicletas)
+let sinMotor = false;    // el vehiculo elegido es una bicicleta
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -226,6 +228,7 @@ async function init() {
         vehiculos = data.vehiculos;
         checklist = data.checklist;
         maxFotos  = data.max_fotos;
+        soloMotor = data.solo_motor || [];
         renderVehiculos();
         renderTipos(data.tipos);
         renderChecklist();
@@ -242,7 +245,7 @@ async function init() {
 
     document.getElementById('selVehiculo').addEventListener('change', mostrarInfoVehiculo);
     document.getElementById('btnTodoBien').addEventListener('click', () => {
-        checklist.forEach(c => { if (respuestas[c.campo] === undefined) respuestas[c.campo] = '2'; });
+        checklistVisible().forEach(c => { if (respuestas[c.campo] === undefined) respuestas[c.campo] = '2'; });
         renderChecklist();
     });
     document.getElementById('btnFotos').addEventListener('click', () => document.getElementById('inputFotos').click());
@@ -259,7 +262,7 @@ function renderVehiculos() {
     vehiculos.forEach(v => {
         const o = document.createElement('option');
         o.value = v.id_vehiculo;
-        o.textContent = `${v.codigo_vehiculo} · ${[v.marca, v.modelo].filter(Boolean).join(' ')}${v.patente ? ' · ' + v.patente : ''}`;
+        o.textContent = `${v.codigo_vehiculo} · ${[v.marca, v.modelo].filter(Boolean).join(' ')}${textoPatente(v) ? ' · ' + textoPatente(v) : ''}`;
         sel.appendChild(o);
     });
 }
@@ -276,6 +279,7 @@ function mostrarInfoVehiculo() {
     const id = document.getElementById('selVehiculo').value;
     const box = document.getElementById('vehInfo');
     const v = vehiculos.find(x => String(x.id_vehiculo) === id);
+    aplicarTipoChecklist(v ? Number(v.motorizado) === 0 : false);
     if (!v) { box.classList.remove('show'); return; }
     const ult = v.ult_tipo
         ? `Último movimiento: <strong>${esc(v.ult_tipo)}</strong> el ${fechaCorta(v.ult_fecha)} a las ${esc(v.ult_hora.substr(0,5))} (${esc(v.ult_vigilador || '')})`
@@ -283,10 +287,31 @@ function mostrarInfoVehiculo() {
     box.innerHTML = `
         <strong>${esc(v.codigo_vehiculo)}</strong> — ${esc(v.tipo_nombre)}
         ${[v.marca, v.modelo].filter(Boolean).length ? ' · ' + esc([v.marca, v.modelo].filter(Boolean).join(' ')) : ''}
-        ${v.patente ? ' · Patente ' + esc(v.patente) : ''}
+        ${textoPatente(v) ? ' · ' + esc(Number(v.patente_en_tramite) ? textoPatente(v) : 'Patente ' + textoPatente(v)) : ''}
         ${v.color ? ' · ' + esc(v.color) : ''}
         <div class="muted">${ult}</div>`;
     box.classList.add('show');
+}
+
+function textoPatente(v) {
+    if (Number(v.motorizado) === 0) return '';
+    if (Number(v.patente_en_tramite)) return 'Patente en trámite';
+    return v.patente || '';
+}
+
+// Bicicletas: los items de motor se ocultan y se envian como "No aplica".
+function aplicarTipoChecklist(esSinMotor) {
+    if (esSinMotor === sinMotor) return;
+    sinMotor = esSinMotor;
+    soloMotor.forEach(c => {
+        if (sinMotor) respuestas[c] = 'na';
+        else delete respuestas[c];
+    });
+    renderChecklist();
+}
+
+function checklistVisible() {
+    return sinMotor ? checklist.filter(c => !soloMotor.includes(c.campo)) : checklist;
 }
 
 // ---- Tipo de novedad --------------------------------------
@@ -309,7 +334,7 @@ function renderTipos(tipos) {
 // ---- Checklist --------------------------------------------
 function renderChecklist(marcarFaltantes = false) {
     const cont = document.getElementById('checklist');
-    cont.innerHTML = checklist.map(c => `
+    cont.innerHTML = checklistVisible().map(c => `
         <div class="check-item${marcarFaltantes && respuestas[c.campo] === undefined ? ' falta' : ''}">
             <div class="lbl">${esc(c.texto)}</div>
             <div class="seg">
@@ -404,7 +429,7 @@ async function onSubmit(e) {
     const idVehiculo = document.getElementById('selVehiculo').value;
     if (!idVehiculo) return mostrarError('Seleccione un vehículo o escanee su QR.');
     if (!tipoSel) return mostrarError('Indique si es una entrega o una recepción.');
-    const faltan = checklist.filter(c => respuestas[c.campo] === undefined);
+    const faltan = checklistVisible().filter(c => respuestas[c.campo] === undefined);
     if (faltan.length) {
         renderChecklist(true);
         return mostrarError(`Falta completar ${faltan.length} ítem(s) del checklist (marcados en rojo).`);
@@ -449,6 +474,7 @@ function limpiarFormulario() {
     document.getElementById('formControl').reset();
     document.getElementById('vehInfo').classList.remove('show');
     respuestas = {};
+    sinMotor = false;
     tipoSel = null;
     document.querySelectorAll('#tipoToggle button').forEach(b => b.classList.remove('sel'));
     fotos.forEach(f => URL.revokeObjectURL(f.url));
