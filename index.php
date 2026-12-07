@@ -1,5 +1,13 @@
 <?php
 session_start();
+
+// Pagina a la que volver despues de ingresar (ej: al escanear el QR de un vehiculo
+// sin sesion iniciada). Solo se aceptan paginas internas conocidas.
+$next = (string)($_GET['next'] ?? '');
+if (!preg_match('/^vehiculos\.php(\?v=TDV-[A-Z]{2,5}-\d{1,6})?$/', $next)) {
+    $next = '';
+}
+
 // Si ya tiene sesión, ir al dashboard
 if (isset($_SESSION['empleado_id'])) {
     if (!empty($_SESSION['es_oficinista'])) {
@@ -9,7 +17,7 @@ if (isset($_SESSION['empleado_id'])) {
     } elseif (!empty($_SESSION['es_supervisor'])) {
         header('Location: supervisor/dashboard.php');
     } else {
-        header('Location: dashboard.php');
+        header('Location: ' . ($next ?: 'dashboard.php'));
     }
     exit;
 }
@@ -112,9 +120,10 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
 
         if (res.ok && data.success) {
             btn.textContent = 'Accediendo...';
+            const NEXT = <?= json_encode($next) ?>;
             window.location.href = data.es_oficinista
                 ? 'admin/postulantes.php'
-                : (data.es_admin ? 'admin/dashboard.php' : (data.es_supervisor ? 'supervisor/dashboard.php' : 'dashboard.php'));
+                : (data.es_admin ? 'admin/dashboard.php' : (data.es_supervisor ? 'supervisor/dashboard.php' : (NEXT || 'dashboard.php')));
         } else {
             errMsg.textContent = data.error || 'Error al iniciar sesión.';
             errDiv.classList.add('show');

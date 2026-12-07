@@ -9,6 +9,7 @@ $navGrupos = [
     'Operación' => [
         ['archivo' => 'dashboard.php',    'icono' => "\u{1F7E2}", 'texto' => 'En vivo',      'soloAdmin' => true],
         ['archivo' => 'objetivos.php',    'icono' => "\u{1F3AF}", 'texto' => 'Objetivos',    'soloAdmin' => true],
+        ['archivo' => 'vehiculos.php',    'icono' => "\u{1F697}", 'texto' => 'Vehículos',    'soloAdmin' => false],
         ['archivo' => 'supervisores.php', 'icono' => "\u{1F4BC}", 'texto' => 'Supervisores', 'soloAdmin' => false],
         ['archivo' => 'liquidacion.php',  'icono' => "\u{23F1}",  'texto' => 'Horas',        'soloAdmin' => false],
         ['archivo' => 'reportes.php',     'icono' => "\u{26A0}",  'texto' => 'Reportes',     'soloAdmin' => true, 'badge' => true],
