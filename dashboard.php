@@ -22,6 +22,9 @@ $stmt = $db->prepare(
 );
 $stmt->execute([$_SESSION['empleado_id']]);
 $vigi = $stmt->fetch();
+
+require_once 'api/vehiculos_helper.php';
+$puedeVehiculos = vehiculosPuedeRegistrar($db, (int)$_SESSION['empleado_id']);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -86,6 +89,13 @@ $vigi = $stmt->fetch();
 
         </div>
     </div>
+
+    <?php if ($puedeVehiculos): ?>
+    <!-- Entrega / recepcion de vehiculos (solo objetivo habilitado) -->
+    <a href="vehiculos.php" class="btn btn-primary" style="text-decoration:none;margin-bottom:1.4rem;">
+        &#x1F697; Entrega / recepción de vehículo
+    </a>
+    <?php endif; ?>
 
     <!-- Estado del día -->
     <div class="card" id="cardEstado">

@@ -5,3 +5,6 @@ Thumbs.db
 legajos/*
 !legajos/.gitkeep
 !legajos/.htaccess
+vehiculos_fotos/*
+!vehiculos_fotos/.gitkeep
+!vehiculos_fotos/.htaccess
