@@ -34,6 +34,13 @@ Las migraciones incrementales viven en `sql/migrations/`. Si la base de producci
 
 Cambiar o eliminar el administrador inicial antes de produccion.
 
+## Marcas y GPS
+
+`api/registrar_novedad.php` valida cada marca con la distancia (Haversine) entre la ubicación del teléfono y el centro del objetivo, contra `rad_metros`.
+
+- Si el GPS informa una precisión peor que 150 m (`PRECISION_MAX_MARCA_M`, igual en `js/app.js` y en el servidor), la marca se rechaza y se pide reintentar con mejor señal. La app ya no usa la ubicación por red como respaldo.
+- Los intentos rechazados (`fuera_radio` o `gps_impreciso`) se guardan en `marcas_rechazadas` (migración `2026-12-09_marcas_rechazadas.sql`) con coordenada, precisión, distancia, radio y dispositivo. Sin la migración las marcas se rechazan igual, sin registro.
+
 ## Postulantes
 
 La tabla `postulantes` es compartida con el formulario publico de postulacion. Los usuarios de backoffice, incluyendo `tipo=3` oficinista, pueden consultar y filtrar esos registros desde `admin/postulantes.php`.

@@ -7,7 +7,7 @@ const TARGET_ACCURACY_M    = 50;    // Precisión objetivo: 50 metros
 const LECTURA_VIGENCIA_MS  = 30000; // Lecturas del GPS precalentado que se aceptan al marcar
 const PRECISION_MUY_BAJA_M = 500;   // Por encima de esto, la señal se considera muy débil...
 const AVISO_SENAL_DEBIL_MS = 25000; // ...si sigue así después de este tiempo buscando
-const RESPALDO_RED_MS     = 10000; // Último intento con ubicación por red si el GPS no dio ninguna lectura
+const PRECISION_MAX_MARCA_M = 150;  // Peor precisión aceptada para mandar la marca (igual que en el servidor)
 const API_BASE             = window.TDV_API_BASE || '';
 
 // ---- Inicialización ----------------------------------------
@@ -177,7 +177,21 @@ async function onSubmit(e) {
 
     mostrarProgress(false);
     document.getElementById('progressBar').style.width = '100%';
-    setLocStatus('ok', `Ubicación obtenida (precisión: ${Math.round(posicion.coords.accuracy)} m)`);
+
+    // Con una lectura tan imprecisa la distancia al objetivo no es confiable: no se manda.
+    const accMarca = Math.round(posicion.coords.accuracy);
+    if (accMarca > PRECISION_MAX_MARCA_M) {
+        const msg = `La señal del GPS es muy imprecisa (±${accMarca} m) y no se puede verificar que estés en el objetivo. `
+            + 'Salí al aire libre, esperá a que la señal se ponga en verde y volvé a marcar.';
+        setLocStatus('error', msg);
+        setBoton(btn, false, 'Confirmar asistencia');
+        mostrarError(msg);
+        gpsUiLibreDesde = Date.now() + 8000;
+        marcando = false;
+        return;
+    }
+
+    setLocStatus('ok', `Ubicación obtenida (precisión: ${accMarca} m)`);
     setBoton(btn, true, 'Enviando...');
 
     const observaciones = document.getElementById('observaciones').value.trim();
@@ -199,7 +213,7 @@ async function onSubmit(e) {
         mostrarExito(`${resp.mensaje} — ${resp.fecha} ${resp.hora} hs`);
         document.getElementById('observaciones').value = '';
         document.getElementById('tipoNovedad').value   = '';
-        setLocStatus('ok', `Registrado a ${resp.distancia} m del objetivos.`);
+        setLocStatus('ok', `Registrado a ${resp.distancia} m del objetivo.`);
         await cargarEstado();
         await sugerirTipo('marcado');
 
@@ -333,22 +347,15 @@ function obtenerUbicacionPrecisa(onProgress) {
             else reject(new Error(error || 'No se pudo obtener la ubicación. Verifique que el GPS esté activo.'));
         };
 
-        // Sin ninguna lectura del GPS en todo el tiempo de espera: último intento con la
-        // ubicación por red (wifi/antenas), que algunos teléfonos dan aunque el GPS no enganche.
+        // Se agotó la espera: se usa la mejor lectura del GPS, si hubo alguna.
+        // No se recurre a la ubicación por red (wifi/antenas): su error es de cientos de metros
+        // o kilómetros y terminaba en rechazos con distancias que no tenían que ver con la realidad.
         const agotado = () => {
             if (mejorPosicion) {
                 finalizar(mejorPosicion);
                 return;
             }
-            if (watchId !== null) {
-                navigator.geolocation.clearWatch(watchId);
-                watchId = null;
-            }
-            navigator.geolocation.getCurrentPosition(
-                (pos) => finalizar(pos),
-                (err) => finalizar(null, mensajeErrorGps(err.code === 1 ? 1 : (ultimoError || err.code))),
-                { enableHighAccuracy: false, maximumAge: 60000, timeout: RESPALDO_RED_MS }
-            );
+            finalizar(null, mensajeErrorGps(ultimoError || 3));
         };
 
         timer = setTimeout(agotado, MAX_LOC_WAIT_MS);
