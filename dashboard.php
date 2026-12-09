@@ -208,7 +208,7 @@ $puedeVehiculos = vehiculosPuedeRegistrar($db, (int)$_SESSION['empleado_id']);
     </div>
 </div>
 
-<script src="js/app.js?v=8"></script>
+<script src="js/app.js?v=9"></script>
 
 <!-- HELP DROPDOWN -->
 <div class="help-dropdown-wrap" id="helpWrapDash">
