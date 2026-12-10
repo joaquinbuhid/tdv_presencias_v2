@@ -70,7 +70,11 @@ if (isset($_SESSION['empleado_id'])) {
             </button>
         </form>
 
-        <p style="text-align:center;margin-top:1.2rem;font-size:.88rem;color:var(--text-muted);">
+        <p style="text-align:center;margin-top:1rem;font-size:.88rem;">
+            <a href="olvide_contrasena.php" style="color:var(--accent);">¿Olvidaste tu contraseña?</a>
+        </p>
+
+        <p style="text-align:center;margin-top:.6rem;font-size:.88rem;color:var(--text-muted);">
             ¿Primera vez? <a href="registro.php" style="color:var(--accent);">Solicitar cuenta</a>
         </p>
         <p class="app-footer" style="margin-top:.8rem;">
@@ -181,7 +185,7 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
             </div>
 
             <div class="help-note">
-                <span>&#x1F4A1; Tip:</span> Si ya tiene cuenta y no puede ingresar, verifique que su usuario y contraseña estén correctos o comuníquese con su supervisor.
+                <span>&#x1F4A1; Tip:</span> Si ya tiene cuenta y no puede ingresar, verifique que su usuario y contraseña estén correctos. Si no la recuerda, use <strong>"¿Olvidaste tu contraseña?"</strong> o comuníquese con su supervisor.
             </div>
         </div>
     </div>
