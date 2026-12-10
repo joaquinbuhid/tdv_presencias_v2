@@ -124,7 +124,9 @@ function calcularLiquidacion(array $rows, ?string $desde = null, ?string $hasta 
                             'entry' => $active_entry['dt']->format('Y-m-d H:i:s'),
                             'exit' => $dt->format('Y-m-d H:i:s'),
                             'hours' => $diff_hours,
-                            'obs' => $shift_obs
+                            'obs' => $shift_obs,
+                            // Objetivo de la marca de entrada (si la consulta lo trae).
+                            'objetivo_id' => $active_entry['row']['objetivo_id'] ?? null
                         ];
                     }
                     $active_entry = null;

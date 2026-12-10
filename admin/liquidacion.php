@@ -325,6 +325,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <a href="api/export_liquidacion.php?format=resumen" class="btn-export btn-resumen" target="_blank" title="Por objetivo: nombre, DNI y cantidad de horas">
                     <span>📋 EXCEL resumen por objetivo</span>
                 </a>
+                <a href="api/export_liquidacion.php?format=resumen_vigilador" class="btn-export btn-resumen" target="_blank" title="Total de horas de cada vigilador sumando todos los objetivos">
+                    <span>👤 EXCEL resumen por vigilador</span>
+                </a>
                 <a href="api/export_liquidacion.php?format=pdf" class="btn-export btn-pdf" target="_blank">
                     <span>🔴 Descargar PDF</span>
                 </a>
