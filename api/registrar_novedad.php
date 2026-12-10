@@ -5,9 +5,6 @@ require_once '../config/db.php';
 require_once __DIR__ . '/presencias_helper.php';
 require_once __DIR__ . '/dispositivo_helper.php';
 
-// Peor precisión de GPS aceptada para validar una marca (mismo valor que en js/app.js).
-const PRECISION_MAX_MARCA_M = 150;
-
 if (!isset($_SESSION['empleado_id'])) {
     http_response_code(401);
     echo json_encode(['error' => 'No autorizado']);
@@ -26,8 +23,7 @@ $observaciones = isset($data['observaciones']) ? trim($data['observaciones']) : 
 $lat          = isset($data['lat'])          ? (float)$data['lat']        : null;
 $lng          = isset($data['lng'])          ? (float)$data['lng']        : null;
 $objetivo_id  = isset($data['objetivo_id'])  ? (int)$data['objetivo_id']  : 0;
-// Precisión informada por el GPS, en metros. Si es peor que PRECISION_MAX_MARCA_M la marca se rechaza.
-// Si no viene (app vieja en caché), se valida solo por distancia, como antes.
+// Precisión informada por el GPS, en metros (solo informativa, no se usa para validar).
 $precision    = isset($data['precision']) && is_numeric($data['precision'])
     ? max(0, min(1000000, (int)round((float)$data['precision'])))
     : null;
@@ -84,48 +80,12 @@ if (!$objetivos) {
 $distancia = haversineMetros($lat, $lng, (float)$objetivos['coord_lat'], (float)$objetivos['coord_long']);
 $radio     = (int)$objetivos['rad_metros'];
 
-// Guarda el intento rechazado para poder revisar después de dónde salió la distancia.
-// Si la tabla todavía no existe (migración sin aplicar) no frena la respuesta.
-$registrarRechazo = function (string $motivo) use ($db, $empleado_id, $objetivos, $tipo_id, $lat, $lng,
-                                                   $precision, $distancia, $radio, $ip, $dispositivo_id,
-                                                   $modelo_disp, $user_agent) {
-    try {
-        $db->prepare(
-            "INSERT INTO marcas_rechazadas
-               (empleado_id, objetivo_id, tipo_novedad, motivo, coord_lat, coord_long, precision_m,
-                distancia_m, radio_m, ip_dispositivo, dispositivo_id, modelo_disp, user_agent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )->execute([
-            $empleado_id, (int)$objetivos['id_objetivo'], $tipo_id, $motivo, $lat, $lng, $precision,
-            (int)round($distancia), $radio, $ip, $dispositivo_id, $modelo_disp, $user_agent,
-        ]);
-    } catch (PDOException $e) {
-        // Sin registro, pero el rechazo se informa igual.
-    }
-};
-
-// Con una lectura de GPS tan imprecisa la distancia no es confiable (puede marcar lejos
-// estando en el puesto, o cerca estando lejos): se pide reintentar con mejor señal.
-if ($precision !== null && $precision > PRECISION_MAX_MARCA_M) {
-    $registrarRechazo('gps_impreciso');
-    http_response_code(422);
-    echo json_encode([
-        'error'     => "La señal del GPS es muy imprecisa (±{$precision} m) y no se puede verificar que estés en el objetivo. "
-            . 'Salí al aire libre, esperá a que la señal se ponga en verde y volvé a marcar.',
-        'precision' => $precision,
-    ]);
-    exit;
-}
-
 if ($distancia > $radio) {
-    $registrarRechazo('fuera_radio');
-    $precTxt = $precision !== null ? " Precisión del GPS: ±{$precision} m." : '';
     http_response_code(403);
     echo json_encode([
-        'error'     => "Fuera del área permitida. Se encuentra a " . round($distancia) . " m del objetivo \"{$objetivos['objetivo_nombre']}\" (radio máximo: {$radio} m).{$precTxt}",
+        'error'     => "Fuera del área permitida. Se encuentra a " . round($distancia) . " m del objetivos \"{$objetivos['objetivo_nombre']}\" (radio máximo: {$radio} m).",
         'distancia' => round($distancia),
         'radio'     => $radio,
-        'precision' => $precision,
     ]);
     exit;
 }
