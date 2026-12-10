@@ -17,7 +17,7 @@
 header('Content-Type: application/json');
 require_once __DIR__ . '/../auth.php';
 require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/pagos_helper.php';   // pagosParsearMonto, pagosAutor, pagosDescargarXlsx
+require_once __DIR__ . '/planilla_helper.php';   // planillaParsearMonto, autorActual, descargarXlsx
 require_once __DIR__ . '/descuentos_helper.php';
 requireBackofficeApi();
 
@@ -126,7 +126,7 @@ function mostrarValor(?string $campo, $v): ?string
 function registrar(PDO $db, int $idLista, ?int $idItem, string $vigilador, string $accion,
                    ?string $campo = null, $anterior = null, $nuevo = null): void
 {
-    [$uid, $unombre] = pagosAutor();
+    [$uid, $unombre] = autorActual();
     $db->prepare("INSERT INTO descuentos_historial
         (id_lista, id_item, vigilador, accion, campo, valor_anterior, valor_nuevo, usuario_id, usuario, fecha)
         VALUES (?,?,?,?,?,?,?,?,?,?)")
@@ -137,7 +137,7 @@ function registrar(PDO $db, int $idLista, ?int $idItem, string $vigilador, strin
 $accion = $_GET['accion'] ?? '';
 $db = getDB();
 $ahora = date('Y-m-d H:i:s');
-[$autorId, $autorNombre] = pagosAutor();
+[$autorId, $autorNombre] = autorActual();
 
 try {
     switch ($accion) {
@@ -282,7 +282,7 @@ try {
             if ($nuevo !== null && !in_array($nuevo, DESC_EMPRESAS, true)) responder(['error' => 'Empresa inválida'], 400);
             $conflicto = ($anterior === '' ? null : $anterior) !== $actual;
         } else {
-            $nuevo = pagosParsearMonto($valor);
+            $nuevo = planillaParsearMonto($valor);
             if ($nuevo === false) responder(['error' => "\"$valor\" no es un monto válido. Usá por ejemplo 150000 o 150.000,50"], 400);
             $conflicto = $anterior === ''
                 ? $actual !== null

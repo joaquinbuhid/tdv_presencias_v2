@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../auth.php';
 requireBackofficeApi();
 require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/pagos_helper.php';   // pagosDescargarXlsx
+require_once __DIR__ . '/planilla_helper.php';   // descargarXlsx
 
 if (!esAdminReal()) { http_response_code(403); exit('Sólo un administrador puede exportar los descuentos'); }
 
@@ -29,4 +29,4 @@ foreach ($st as $r) {
 
 $archivo = preg_replace('/[\\\\\/:*?"<>|]+/', '-', $lista['nombre']) . '.xlsx';
 if (!str_starts_with(mb_strtolower($archivo), 'descuentos')) $archivo = 'Descuentos ' . $archivo;
-pagosDescargarXlsx($archivo, ['Descuentos' => ['filas' => $filas, 'anchos' => [40, 16]]]);
+descargarXlsx($archivo, ['Descuentos' => ['filas' => $filas, 'anchos' => [40, 16]]]);
