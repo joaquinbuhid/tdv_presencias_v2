@@ -506,3 +506,37 @@ textarea {
     .help-dropdown-panel { width: calc(100vw - 2.4rem); }
     .help-fab     { width: 56px; height: 56px; font-size: 1.5rem; }
 }
+
+/* Boton para mostrar/ocultar la contrasena (login) */
+.password-wrap {
+    position: relative;
+}
+.password-wrap input {
+    padding-right: 3.2rem;
+}
+.btn-ver-clave {
+    position: absolute;
+    top: 50%;
+    right: .5rem;
+    transform: translateY(-50%);
+    width: 2.4rem;
+    height: 2.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.btn-ver-clave:hover,
+.btn-ver-clave:focus-visible {
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+}
+.btn-ver-clave svg {
+    width: 1.35rem;
+    height: 1.35rem;
+}
