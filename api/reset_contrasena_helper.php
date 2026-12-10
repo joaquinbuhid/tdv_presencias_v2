@@ -58,32 +58,142 @@ function resetEnviarMail(string $email, string $nombre, string $link): bool {
     $nombreSeguro = htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8');
     $linkSeguro   = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
     $minutos      = RESET_MINUTOS_VIGENCIA;
+    $venceA       = date('d/m/Y H:i', time() + RESET_MINUTOS_VIGENCIA * 60);
+    $anio         = date('Y');
 
-    $asunto = '=?UTF-8?B?' . base64_encode('TDV — Recuperar contraseña') . '?=';
+    $asunto = '=?UTF-8?B?' . base64_encode('Recuperar contraseña - TDV SRL - TRACK SEGURIDAD') . '?=';
 
+    // Mismo estilo que el mail de postulacion recibida (postulaciones.tdvsrl.com).
+    // El boton lleva tambien estilos en linea porque algunos clientes de mail ignoran <style>.
     $cuerpo = <<<HTML
 <!DOCTYPE html>
 <html lang="es">
-<body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#2c3e50;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 0;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:8px;padding:28px;">
-        <tr><td>
-          <h2 style="margin:0 0 16px;color:#1a2b3c;">TDV Seguridad</h2>
-          <p>Hola {$nombreSeguro},</p>
-          <p>Recibimos un pedido para cambiar la contraseña de tu cuenta en el Sistema de Asistencias.</p>
-          <p style="text-align:center;margin:28px 0;">
-            <a href="{$linkSeguro}" style="background:#2e86c1;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:bold;display:inline-block;">Cambiar mi contraseña</a>
-          </p>
-          <p>El enlace vence en <strong>{$minutos} minutos</strong> y se puede usar una sola vez.</p>
-          <p style="font-size:13px;color:#7f8c8d;">Si el botón no funciona, copiá y pegá esta dirección en el navegador:<br>
-            <span style="word-break:break-all;">{$linkSeguro}</span></p>
-          <p style="font-size:13px;color:#7f8c8d;">Si no pediste este cambio, ignorá este mail: tu contraseña actual sigue funcionando.</p>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;color:#95a5a6;">Este es un mail automático, por favor no lo respondas.</p>
-    </td></tr>
-  </table>
+<head>
+    <meta charset="UTF-8">
+    <title>Recuperar contraseña - TDV SRL - TRACK SEGURIDAD</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0a0a0c;
+            margin: 0;
+            padding: 0;
+            color: #ffffff;
+        }
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            background-color: #141417;
+            border: 1px solid #2d2d34;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+        .header {
+            background-color: #000000;
+            padding: 30px 20px;
+            text-align: center;
+            border-bottom: 3px solid #f97316;
+        }
+        .header h1 {
+            color: #f97316;
+            margin: 0;
+            font-size: 24px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .content {
+            padding: 30px 20px;
+            line-height: 1.6;
+            color: #e4e4e7;
+        }
+        .content h2 {
+            color: #ffffff;
+            font-size: 20px;
+            margin-top: 0;
+        }
+        .details-box {
+            background-color: #1c1c21;
+            border: 1px solid #2d2d34;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .details-box p {
+            margin: 8px 0;
+            font-size: 15px;
+            color: #e4e4e7;
+        }
+        .details-box strong {
+            color: #f97316;
+        }
+        .btn-wrap {
+            text-align: center;
+            margin: 28px 0;
+        }
+        .btn {
+            display: inline-block;
+            background-color: #f97316;
+            color: #000000 !important;
+            text-decoration: none;
+            font-weight: bold;
+            padding: 14px 28px;
+            border-radius: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .link-alt {
+            font-size: 13px;
+            color: #a1a1aa;
+            word-break: break-all;
+        }
+        .link-alt a {
+            color: #f97316;
+        }
+        .footer {
+            background-color: #000000;
+            padding: 20px;
+            text-align: center;
+            font-size: 12px;
+            color: #71717a;
+            border-top: 1px solid #2d2d34;
+        }
+        .footer a {
+            color: #f97316;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>TDV SRL - TRACK SEGURIDAD</h1>
+        </div>
+        <div class="content">
+            <h2>¡Hola, {$nombreSeguro}!</h2>
+            <p>Recibimos un pedido para cambiar la contraseña de tu cuenta en el Sistema de Asistencias.</p>
+
+            <p>Para crear una contraseña nueva, presioná el siguiente botón:</p>
+
+            <div class="btn-wrap">
+                <a href="{$linkSeguro}" class="btn" target="_blank" style="display:inline-block;background-color:#f97316;color:#000000;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:8px;text-transform:uppercase;letter-spacing:1px;">Cambiar mi contraseña</a>
+            </div>
+
+            <div class="details-box">
+                <p><strong>Válido por:</strong> {$minutos} minutos</p>
+                <p><strong>Vence el:</strong> {$venceA} (Hora de Argentina)</p>
+                <p><strong>Uso:</strong> el enlace se puede usar una sola vez</p>
+            </div>
+
+            <p class="link-alt">Si el botón no funciona, copiá y pegá esta dirección en el navegador:<br>
+                <a href="{$linkSeguro}" target="_blank">{$linkSeguro}</a></p>
+
+            <p>Si no pediste este cambio, ignorá este correo: tu contraseña actual sigue funcionando.</p>
+        </div>
+        <div class="footer">
+            <p>Este es un correo automático, por favor no respondas a este mensaje.</p>
+            <p>© {$anio} <a href="http://tdvsrl.com" target="_blank">Track Seguridad S.R.L.</a>. Todos los derechos reservados.</p>
+        </div>
+    </div>
 </body>
 </html>
 HTML;
