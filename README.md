@@ -34,6 +34,16 @@ Las migraciones incrementales viven en `sql/migrations/`. Si la base de producci
 
 Cambiar o eliminar el administrador inicial antes de produccion.
 
+## Recuperar contraseña
+
+En el login, el enlace **¿Olvidaste tu contraseña?** lleva a `olvide_contrasena.php`:
+
+1. El empleado ingresa su email (`api/solicitar_reset.php`). Si coincide con un registro de `empleados`, se genera un token, se guarda su hash SHA-256 en `empleados.token` con vencimiento a 30 minutos en `empleados.token_vencimiento`, y se manda el link por mail desde `noresponder@tdvsrl.com` (función `mail()` del hosting). La respuesta es la misma exista o no el email.
+2. El link abre `restablecer_contrasena.php?token=...`, que solo muestra el formulario si el token coincide y no venció.
+3. `api/restablecer_contrasena.php` vuelve a validar el token, guarda la contraseña con `password_hash` y deja `token` y `token_vencimiento` en NULL (el link sirve una sola vez).
+
+Requiere la migración `2026-12-09_empleados_token_contrasena.sql`. Conviene definir `APP_URL` en `config/db.local.php` para que el link del mail apunte siempre al dominio correcto.
+
 ## Postulantes
 
 La tabla `postulantes` es compartida con el formulario publico de postulacion. Los usuarios de backoffice, incluyendo `tipo=3` oficinista, pueden consultar y filtrar esos registros desde `admin/postulantes.php`.
