@@ -746,6 +746,8 @@ async function cargarEntrevistas(pagina = paginaActual) {
     } catch (e) {
         if (id !== cargaEntrevistasId) return;
         estadoBusqueda.textContent = '';
+        counter.textContent = '';
+        document.getElementById('paginadorEntrevistas').innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="7" class="empty" style="color:var(--danger);">${esc(e.message)}</td></tr>`;
     }
 }
