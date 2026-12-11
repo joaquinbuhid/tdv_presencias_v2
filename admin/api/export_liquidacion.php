@@ -59,7 +59,7 @@ if ($format === 'resumen') {
                e.nombre AS nombre, '' AS apellido
         FROM novedades n
         JOIN empleados e ON n.empleado_id = e.id_empleado
-        WHERE n.fecha BETWEEN ? AND ? $whereObj
+        WHERE n.fecha BETWEEN ? AND ? AND COALESCE(e.tipo, 1) IN (1, 2) $whereObj
         ORDER BY n.fecha ASC, n.hora ASC
     ");
     $stmt->execute($params);
@@ -168,7 +168,7 @@ if ($format === 'resumen_vigilador') {
                e.nombre AS nombre, '' AS apellido
         FROM novedades n
         JOIN empleados e ON n.empleado_id = e.id_empleado
-        WHERE n.fecha BETWEEN ? AND ? $whereEmp
+        WHERE n.fecha BETWEEN ? AND ? AND COALESCE(e.tipo, 1) IN (1, 2) $whereEmp
         ORDER BY n.fecha ASC, n.hora ASC
     ");
     $stmt->execute($paramsVig);
