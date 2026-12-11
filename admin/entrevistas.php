@@ -216,6 +216,18 @@ $esAdminReal = esAdminReal();
                         <option value="no">No</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="tiene_licencia">¿Tiene licencia de conducir?</label>
+                    <select id="tiene_licencia">
+                        <option value="">Seleccione</option>
+                        <option value="si">Si</option>
+                        <option value="no">No</option>
+                    </select>
+                </div>
+                <div class="form-group" id="grupoLicencia" style="display:none;">
+                    <label for="tipo_licencia">Tipo de licencia</label>
+                    <input type="text" id="tipo_licencia" placeholder="Ej: B1 / A2 / Profesional">
+                </div>
                 <div class="form-group full">
                     <label for="domicilio">Domicilio</label>
                     <input type="text" id="domicilio" placeholder="Calle, número, localidad">
@@ -338,6 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('tiene_vehiculo').addEventListener('change', toggleVehiculo);
     document.getElementById('tiene_familiares').addEventListener('change', toggleFamiliares);
+    document.getElementById('tiene_licencia').addEventListener('change', toggleLicencia);
     document.getElementById('curso_vigilador_verificado').addEventListener('change', actualizarHintCurso);
     document.querySelectorAll('.puntaje-input').forEach(el => el.addEventListener('input', actualizarPuntajes));
 
@@ -484,6 +497,12 @@ function toggleVehiculo() {
     if (!tiene) document.getElementById('vehiculo').value = '';
 }
 
+function toggleLicencia() {
+    const tiene = document.getElementById('tiene_licencia').value === 'si';
+    document.getElementById('grupoLicencia').style.display = tiene ? '' : 'none';
+    if (!tiene) document.getElementById('tipo_licencia').value = '';
+}
+
 function toggleFamiliares() {
     const tiene = document.getElementById('tiene_familiares').value === 'si';
     document.getElementById('grupoFamiliares').style.display = tiene ? '' : 'none';
@@ -539,6 +558,7 @@ function limpiarFormulario() {
     document.getElementById('postulanteElegido').textContent = 'Todavía no se eligió ningún postulante.';
     document.getElementById('datosPostulante').style.display = 'none';
     document.getElementById('grupoVehiculo').style.display = 'none';
+    document.getElementById('grupoLicencia').style.display = 'none';
     document.getElementById('grupoFamiliares').style.display = 'none';
     document.getElementById('btnBuscarPostulante').disabled = false;
     document.getElementById('btnGuardar').textContent = 'Guardar entrevista';
@@ -574,6 +594,8 @@ async function onGuardar(e) {
         familiares: field('familiares'),
         curso_vigilador_verificado: field('curso_vigilador_verificado'),
         titulo_secundario: field('titulo_secundario'),
+        tiene_licencia: field('tiene_licencia'),
+        tipo_licencia: field('tipo_licencia'),
         fecha_ultimo_trabajo: field('fecha_ultimo_trabajo'),
         valoracion_personal: field('valoracion_personal'),
         valoracion_texto: field('valoracion_texto'),
@@ -707,6 +729,7 @@ async function cargarEntrevistas(pagina = paginaActual) {
                         ${detalle('Curso vigilador declarado', siNo(it.curso_habilitante))}
                         ${detalle('Curso vigilador provincial verificado', siNo(it.curso_vigilador_verificado))}
                         ${detalle('Título secundario', siNo(it.titulo_secundario))}
+                        ${detalle('Licencia de conducir', it.tiene_licencia === 'si' ? (it.tipo_licencia || 'Si') : siNo(it.tiene_licencia))}
                         ${detalle('Último trabajo en rel. dep.', fmtFecha(it.fecha_ultimo_trabajo))}
                         ${detalle('Punto +6 meses', it.punto_ultimo_trabajo == 1 ? 'Si (+1)' : 'No')}
                         ${detalle('Punto vehículo', it.tiene_vehiculo === 'si' ? 'Si (+1)' : 'No')}
@@ -784,6 +807,9 @@ function editarEntrevista(id) {
     set('familiares', it.familiares);
     set('curso_vigilador_verificado', it.curso_vigilador_verificado);
     set('titulo_secundario', it.titulo_secundario);
+    set('tiene_licencia', it.tiene_licencia);
+    toggleLicencia();
+    set('tipo_licencia', it.tipo_licencia);
     cursoDeclarado = it.curso_habilitante || '';
     actualizarHintCurso();
     set('domicilio', it.domicilio);

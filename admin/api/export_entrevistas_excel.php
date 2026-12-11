@@ -112,6 +112,8 @@ $columnas = [
     'Curso habilitante (declarado)'      => fn($r) => siNo($r['curso_habilitante']),
     'Curso vigilador provincial (verificado entrev.)' => fn($r) => siNo($r['curso_vigilador_verificado'] ?? null),
     'Título secundario'           => fn($r) => siNo($r['titulo_secundario'] ?? null),
+    'Licencia de conducir'        => fn($r) => siNo($r['tiene_licencia'] ?? null),
+    'Tipo de licencia'            => fn($r) => $r['tipo_licencia'] ?? '',
     'Credencial vigente'          => fn($r) => siNo($r['credencial_vigente']),
     'Fue parte de Track'          => fn($r) => siNo($r['parte_track_seguridad']),
     'Monotributista'              => fn($r) => siNo($r['monotributista']),
