@@ -18,7 +18,7 @@ $title = '';
 $objetivos = [];
 $vigiladores = [];
 $selected_objetivo_id = 0;
-$selected_empleado_id = 0;
+$selected_empleados = [];
 $modo = 'objetivo'; // 'objetivo' | 'vigilador'
 
 try {
@@ -34,14 +34,16 @@ try {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $modo = ($_POST['modo'] ?? '') === 'vigilador' ? 'vigilador' : 'objetivo';
     $selected_objetivo_id = isset($_POST['objetivo_id']) ? (int)$_POST['objetivo_id'] : 0;
-    $selected_empleado_id = isset($_POST['empleado_id']) ? (int)$_POST['empleado_id'] : 0;
+    $selected_empleados = array_values(array_unique(array_filter(
+        array_map('intval', (array)($_POST['empleado_ids'] ?? [])), fn($id) => $id > 0
+    )));
     $fecha_inicio = $_POST['fecha_inicio'] ?? '';
     $fecha_fin = $_POST['fecha_fin'] ?? '';
 
     if (empty($fecha_inicio) || empty($fecha_fin)) {
         $error = 'Por favor, complete ambas fechas.';
-    } elseif ($modo === 'vigilador' && $selected_empleado_id <= 0) {
-        $error = 'Por favor, seleccione un vigilador.';
+    } elseif ($modo === 'vigilador' && !$selected_empleados) {
+        $error = 'Por favor, marque al menos un vigilador.';
     } elseif ($fecha_inicio > $fecha_fin) {
         $error = 'La fecha de inicio debe ser menor o igual que la fecha de fin.';
     } else {
@@ -51,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $objNombre = 'Todos los objetivos';
 
             if ($modo === 'vigilador') {
-                // Todas las marcas del vigilador, en cualquier objetivo.
+                // Todas las marcas de los vigiladores marcados, en cualquier objetivo.
                 $selected_objetivo_id = 0;
-                $where_obj = "AND n.empleado_id = ?";
-                $params[] = $selected_empleado_id;
+                $where_obj = "AND n.empleado_id IN (" . implode(',', array_fill(0, count($selected_empleados), '?')) . ")";
+                array_push($params, ...$selected_empleados);
             } elseif ($selected_objetivo_id > 0) {
                 // Objetivo donde se hizo la marca; si la marca es vieja (sin objetivo_id),
                 // el objetivo asignado al empleado.
@@ -92,18 +94,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'fecha_inicio' => $fecha_inicio,
                     'fecha_fin'    => $fecha_fin,
                     'objetivo_id'  => $selected_objetivo_id,
-                    'empleado_id'  => $modo === 'vigilador' ? $selected_empleado_id : 0,
+                    'empleado_ids' => $modo === 'vigilador' ? $selected_empleados : [],
                 ];
                 $periodo = " (" . date('d/m/Y', strtotime($fecha_inicio)) . " al " . date('d/m/Y', strtotime($fecha_fin)) . ")";
                 if ($modo === 'vigilador') {
-                    $vigNombre = $result_data[0]['name'] ?? '';
-                    foreach ($vigiladores as $vg) {
-                        if ((int)$vg['id_empleado'] === $selected_empleado_id) {
-                            $vigNombre = $vg['nombre'] . ($vg['DNI'] ? ' — DNI ' . $vg['DNI'] : '');
-                            break;
+                    $cant = count($selected_empleados);
+                    $vigNombre = $cant . ' vigiladores';
+                    if ($cant === 1) {
+                        foreach ($vigiladores as $vg) {
+                            if ((int)$vg['id_empleado'] === $selected_empleados[0]) {
+                                $vigNombre = $vg['nombre'] . ($vg['DNI'] ? ' — DNI ' . $vg['DNI'] : '');
+                                break;
+                            }
                         }
                     }
-                    $_SESSION['liquidacion_title'] = "Vigilador: " . $vigNombre . " — todos los objetivos" . $periodo;
+                    $_SESSION['liquidacion_title'] = ($cant === 1 ? "Vigilador: " : "Vigiladores: ") . $vigNombre . " — todos los objetivos" . $periodo;
                 } else {
                     $_SESSION['liquidacion_title'] = "Objetivo: " . $objNombre . $periodo;
                 }
@@ -254,6 +259,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .anomalias-list h4 { color: var(--danger); margin-top: 0; font-size: 0.85rem; }
         .anomalias-list ul { margin: 0; padding-left: 1.2rem; font-size: 0.8rem; color: #7f2d2d; }
         
+        .vig-toolbar { display:flex; gap:.5rem; margin:.4rem 0; }
+        .vig-toolbar input { flex:1; }
+        .btn-mini { padding:.4rem .8rem; border:1px solid var(--border); background:var(--bg); border-radius:6px; cursor:pointer; font-size:.85rem; white-space:nowrap; }
+        .btn-mini:hover { background:var(--border); }
+        .vig-lista { max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; }
+        .vig-item { display:flex; align-items:center; gap:.7rem; padding:.5rem .8rem; border-bottom:1px solid var(--border); cursor:pointer; font-weight:400; margin:0; }
+        .vig-item:last-child { border-bottom:none; }
+        .vig-item:hover { background:var(--bg); }
+        .vig-item input { width:auto; margin:0; }
+        .vig-item .vig-nombre { flex:1; }
+        .vig-item .vig-dni { color:var(--text-muted); font-size:.85rem; }
+        .vig-item.inactivo .vig-nombre { color:var(--text-muted); }
+
         .alert-error {
             background: #fdf2f2;
             color: #9b2c2c;
@@ -288,19 +306,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label>Liquidar por</label>
                     <div style="display:flex;gap:1.2rem;margin-top:.3rem">
                         <label style="font-weight:400"><input type="radio" name="modo" value="objetivo" <?= $modo === 'objetivo' ? 'checked' : '' ?> onchange="cambiarModo()"> Objetivo</label>
-                        <label style="font-weight:400"><input type="radio" name="modo" value="vigilador" <?= $modo === 'vigilador' ? 'checked' : '' ?> onchange="cambiarModo()"> Vigilador (todos los objetivos)</label>
+                        <label style="font-weight:400"><input type="radio" name="modo" value="vigilador" <?= $modo === 'vigilador' ? 'checked' : '' ?> onchange="cambiarModo()"> Vigiladores (todos los objetivos)</label>
                     </div>
                 </div>
                 <div class="form-group" id="grupo-vigilador" style="margin-bottom: 1rem;<?= $modo === 'vigilador' ? '' : 'display:none' ?>">
-                    <label for="empleado_id">Seleccione el Vigilador</label>
-                    <select id="empleado_id" name="empleado_id" style="width: 100%;">
-                        <option value="0">— Seleccione —</option>
+                    <label>Vigiladores <span id="vig-contador" style="font-weight:400;color:var(--text-muted)"></span></label>
+                    <div class="vig-toolbar">
+                        <input type="text" id="vig-buscar" placeholder="Buscar por nombre o DNI..." oninput="filtrarVigiladores()">
+                        <button type="button" class="btn-mini" onclick="marcarVisibles(true)">Marcar todos</button>
+                        <button type="button" class="btn-mini" onclick="marcarVisibles(false)">Desmarcar</button>
+                    </div>
+                    <div class="vig-lista" id="vig-lista">
                         <?php foreach ($vigiladores as $vg): ?>
-                            <option value="<?= (int)$vg['id_empleado'] ?>" <?= $selected_empleado_id === (int)$vg['id_empleado'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($vg['nombre'] . ($vg['DNI'] ? ' — ' . $vg['DNI'] : '') . ((string)$vg['activo'] === '0' ? ' (inactivo)' : '')) ?>
-                            </option>
+                            <?php $inactivo = (string)$vg['activo'] === '0'; ?>
+                            <label class="vig-item<?= $inactivo ? ' inactivo' : '' ?>" data-busqueda="<?= htmlspecialchars(mb_strtolower($vg['nombre'] . ' ' . $vg['DNI'])) ?>">
+                                <input type="checkbox" name="empleado_ids[]" value="<?= (int)$vg['id_empleado'] ?>" onchange="contarVigiladores()" <?= in_array((int)$vg['id_empleado'], $selected_empleados, true) ? 'checked' : '' ?>>
+                                <span class="vig-nombre"><?= htmlspecialchars($vg['nombre']) ?></span>
+                                <span class="vig-dni"><?= htmlspecialchars((string)$vg['DNI']) ?><?= $inactivo ? ' · inactivo' : '' ?></span>
+                            </label>
                         <?php endforeach; ?>
-                    </select>
+                    </div>
                 </div>
                 <div class="form-group" id="grupo-objetivo" style="margin-bottom: 1rem;<?= $modo === 'objetivo' ? '' : 'display:none' ?>">
                     <label for="objetivo_id">Seleccione el Objetivo</label>
@@ -468,6 +493,23 @@ function cambiarModo() {
     document.getElementById('grupo-vigilador').style.display = vig ? '' : 'none';
     document.getElementById('grupo-objetivo').style.display = vig ? 'none' : '';
 }
+function filtrarVigiladores() {
+    const q = document.getElementById('vig-buscar').value.trim().toLowerCase();
+    document.querySelectorAll('#vig-lista .vig-item').forEach(el => {
+        el.style.display = !q || el.dataset.busqueda.includes(q) ? '' : 'none';
+    });
+}
+function marcarVisibles(marcar) {
+    document.querySelectorAll('#vig-lista .vig-item').forEach(el => {
+        if (el.style.display !== 'none') el.querySelector('input').checked = marcar;
+    });
+    contarVigiladores();
+}
+function contarVigiladores() {
+    const n = document.querySelectorAll('#vig-lista input:checked').length;
+    document.getElementById('vig-contador').textContent = n ? '(' + n + ' marcados)' : '';
+}
+contarVigiladores();
 function toggleAccordion(id) {
     const el = document.getElementById(id);
     el.classList.toggle('open');

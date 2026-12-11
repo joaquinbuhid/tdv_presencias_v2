@@ -46,9 +46,10 @@ if ($format === 'resumen') {
         $whereObj = 'AND COALESCE(n.objetivo_id, e.objetivo_id) = ?';
         $params[] = (int)$p['objetivo_id'];
     }
-    if ((int)($p['empleado_id'] ?? 0) > 0) {
-        $whereObj .= ' AND n.empleado_id = ?';
-        $params[] = (int)$p['empleado_id'];
+    $empIds = array_map('intval', $p['empleado_ids'] ?? []);
+    if ($empIds) {
+        $whereObj .= ' AND n.empleado_id IN (' . implode(',', array_fill(0, count($empIds), '?')) . ')';
+        array_push($params, ...$empIds);
     }
     // Se agrupa por objetivo + empleado: la clave compuesta va en vigilador_id del helper,
     // así las horas de cada objetivo se calculan con la misma lógica que la liquidación.
@@ -152,9 +153,10 @@ if ($format === 'resumen_vigilador') {
 
     $paramsVig = rangoConMargen($p['fecha_inicio'], $p['fecha_fin']);
     $whereEmp = '';
-    if ((int)($p['empleado_id'] ?? 0) > 0) {
-        $whereEmp = 'AND n.empleado_id = ?';
-        $paramsVig[] = (int)$p['empleado_id'];
+    $empIds = array_map('intval', $p['empleado_ids'] ?? []);
+    if ($empIds) {
+        $whereEmp = 'AND n.empleado_id IN (' . implode(',', array_fill(0, count($empIds), '?')) . ')';
+        array_push($paramsVig, ...$empIds);
     }
     // Siempre se toman todos los objetivos: el fin es ver el total de cada vigilador
     // aunque haya trabajado en más de uno. Se agrupa por empleado (igual que la liquidación
