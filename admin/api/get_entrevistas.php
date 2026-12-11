@@ -23,7 +23,7 @@ try {
     }
     // Búsqueda opcional: nombre, DNI (con o sin puntos), email, teléfono,
     // localidad, puesto, domicilio, vehículo, familiares, estado civil,
-    // comentario, entrevistador y fecha (dd/mm/aaaa).
+    // tipo de licencia de conducir, comentario, entrevistador y fecha (dd/mm/aaaa).
     // Cada palabra tiene que aparecer en alguno de esos campos, así
     // "perez juan" encuentra "Juan Pérez".
     $q = trim($_GET['q'] ?? '');
@@ -33,7 +33,7 @@ try {
         $camposBusqueda = [
             'e.nombre_completo', 'e.email', 'e.telefono', 'e.localidad_residencia',
             'e.puesto_postula', 'e.domicilio', 'e.vehiculo', 'e.familiares',
-            'e.estado_civil', 'e.valoracion_texto', 'emp.nombre',
+            'e.estado_civil', 'e.tipo_licencia', 'e.valoracion_texto', 'emp.nombre',
             "DATE_FORMAT(e.fecha_entrevista, '%d/%m/%Y')",
         ];
         $terminos = array_slice(preg_split('/\s+/', $q), 0, 6);
