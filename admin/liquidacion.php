@@ -16,24 +16,32 @@ $error = '';
 $result_data = [];
 $title = '';
 $objetivos = [];
+$vigiladores = [];
 $selected_objetivo_id = 0;
+$selected_empleado_id = 0;
+$modo = 'objetivo'; // 'objetivo' | 'vigilador'
 
 try {
     $db = getDB();
     // Load all objectives in the database
     $stmtObj = $db->query("SELECT id_objetivo, nombre FROM objetivos ORDER BY nombre");
     $objetivos = $stmtObj->fetchAll();
+    $vigiladores = $db->query("SELECT id_empleado, nombre, DNI, activo FROM empleados ORDER BY nombre")->fetchAll();
 } catch (Exception $e) {
     $error = 'Error al cargar los objetivos: ' . $e->getMessage();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $modo = ($_POST['modo'] ?? '') === 'vigilador' ? 'vigilador' : 'objetivo';
     $selected_objetivo_id = isset($_POST['objetivo_id']) ? (int)$_POST['objetivo_id'] : 0;
+    $selected_empleado_id = isset($_POST['empleado_id']) ? (int)$_POST['empleado_id'] : 0;
     $fecha_inicio = $_POST['fecha_inicio'] ?? '';
     $fecha_fin = $_POST['fecha_fin'] ?? '';
 
     if (empty($fecha_inicio) || empty($fecha_fin)) {
         $error = 'Por favor, complete ambas fechas.';
+    } elseif ($modo === 'vigilador' && $selected_empleado_id <= 0) {
+        $error = 'Por favor, seleccione un vigilador.';
     } elseif ($fecha_inicio > $fecha_fin) {
         $error = 'La fecha de inicio debe ser menor o igual que la fecha de fin.';
     } else {
@@ -41,8 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $where_obj = '';
             $params = rangoConMargen($fecha_inicio, $fecha_fin);
             $objNombre = 'Todos los objetivos';
-            
-            if ($selected_objetivo_id > 0) {
+
+            if ($modo === 'vigilador') {
+                // Todas las marcas del vigilador, en cualquier objetivo.
+                $selected_objetivo_id = 0;
+                $where_obj = "AND n.empleado_id = ?";
+                $params[] = $selected_empleado_id;
+            } elseif ($selected_objetivo_id > 0) {
                 // Objetivo donde se hizo la marca; si la marca es vieja (sin objetivo_id),
                 // el objetivo asignado al empleado.
                 $where_obj = "AND COALESCE(n.objetivo_id, e.objetivo_id) = ?";
@@ -57,7 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $stmt = $db->prepare("
-                SELECT n.fecha, n.hora, n.tipo_novedad AS tipo, n.observaciones, n.empleado_id AS vigilador_id, e.nombre AS nombre, '' AS apellido
+                SELECT n.fecha, n.hora, n.tipo_novedad AS tipo, n.observaciones, n.empleado_id AS vigilador_id,
+                       COALESCE(n.objetivo_id, e.objetivo_id, 0) AS objetivo_id,
+                       e.nombre AS nombre, '' AS apellido
                 FROM novedades n
                 JOIN empleados e ON n.empleado_id = e.id_empleado
                 WHERE n.fecha BETWEEN ? AND ? $where_obj
@@ -77,8 +92,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'fecha_inicio' => $fecha_inicio,
                     'fecha_fin'    => $fecha_fin,
                     'objetivo_id'  => $selected_objetivo_id,
+                    'empleado_id'  => $modo === 'vigilador' ? $selected_empleado_id : 0,
                 ];
-                $_SESSION['liquidacion_title'] = "Objetivo: " . $objNombre . " (" . date('d/m/Y', strtotime($fecha_inicio)) . " al " . date('d/m/Y', strtotime($fecha_fin)) . ")";
+                $periodo = " (" . date('d/m/Y', strtotime($fecha_inicio)) . " al " . date('d/m/Y', strtotime($fecha_fin)) . ")";
+                if ($modo === 'vigilador') {
+                    $vigNombre = $result_data[0]['name'] ?? '';
+                    foreach ($vigiladores as $vg) {
+                        if ((int)$vg['id_empleado'] === $selected_empleado_id) {
+                            $vigNombre = $vg['nombre'] . ($vg['DNI'] ? ' — DNI ' . $vg['DNI'] : '');
+                            break;
+                        }
+                    }
+                    $_SESSION['liquidacion_title'] = "Vigilador: " . $vigNombre . " — todos los objetivos" . $periodo;
+                } else {
+                    $_SESSION['liquidacion_title'] = "Objetivo: " . $objNombre . $periodo;
+                }
                 $title = $_SESSION['liquidacion_title'];
                 $mostrar_resultados = true;
             }
@@ -246,7 +274,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div style="max-width:1000px;margin:0 auto;padding:1.5rem 1rem 3rem;">
 
-    <div class="section-title">📊 Informe y Cómputo de Horas por Objetivo</div>
+    <div class="section-title">📊 Informe y Cómputo de Horas por Objetivo o Vigilador</div>
     
     <?php if (!empty($error)): ?>
         <div class="alert-error"><?= htmlspecialchars($error) ?></div>
@@ -257,8 +285,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="card-header-title">🔍 Consulta de Asistencias</div>
             <form action="liquidacion.php" method="POST">
                 <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Liquidar por</label>
+                    <div style="display:flex;gap:1.2rem;margin-top:.3rem">
+                        <label style="font-weight:400"><input type="radio" name="modo" value="objetivo" <?= $modo === 'objetivo' ? 'checked' : '' ?> onchange="cambiarModo()"> Objetivo</label>
+                        <label style="font-weight:400"><input type="radio" name="modo" value="vigilador" <?= $modo === 'vigilador' ? 'checked' : '' ?> onchange="cambiarModo()"> Vigilador (todos los objetivos)</label>
+                    </div>
+                </div>
+                <div class="form-group" id="grupo-vigilador" style="margin-bottom: 1rem;<?= $modo === 'vigilador' ? '' : 'display:none' ?>">
+                    <label for="empleado_id">Seleccione el Vigilador</label>
+                    <select id="empleado_id" name="empleado_id" style="width: 100%;">
+                        <option value="0">— Seleccione —</option>
+                        <?php foreach ($vigiladores as $vg): ?>
+                            <option value="<?= (int)$vg['id_empleado'] ?>" <?= $selected_empleado_id === (int)$vg['id_empleado'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($vg['nombre'] . ($vg['DNI'] ? ' — ' . $vg['DNI'] : '') . ((string)$vg['activo'] === '0' ? ' (inactivo)' : '')) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group" id="grupo-objetivo" style="margin-bottom: 1rem;<?= $modo === 'objetivo' ? '' : 'display:none' ?>">
                     <label for="objetivo_id">Seleccione el Objetivo</label>
-                    <select id="objetivo_id" name="objetivo_id" required style="width: 100%;">
+                    <select id="objetivo_id" name="objetivo_id" style="width: 100%;">
                         <option value="0">— Todos los objetivos —</option>
                         <?php foreach ($objetivos as $obj): ?>
                             <option value="<?= $obj['id_objetivo'] ?>" <?= $selected_objetivo_id === (int)$obj['id_objetivo'] ? 'selected' : '' ?>>
@@ -289,6 +335,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $total_shifts = 0;
         $total_hours = 0.0;
         $total_anomalies = 0;
+        $nombresObjetivos = array_column($objetivos, 'nombre', 'id_objetivo');
         foreach ($result_data as $v) {
             $total_shifts += count($v['shifts']);
             $total_hours += array_sum(array_column($v['shifts'], 'hours'));
@@ -362,6 +409,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <tr>
                                             <th>Entrada</th>
                                             <th>Salida</th>
+                                            <th>Objetivo</th>
                                             <th>Horas</th>
                                             <th>Observaciones</th>
                                         </tr>
@@ -381,6 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                                         <span class="badge-nextday">+1 día</span>
                                                     <?php endif; ?>
                                                 </td>
+                                                <td><?= htmlspecialchars($nombresObjetivos[(int)($s['objetivo_id'] ?? 0)] ?? 'Sin objetivo') ?></td>
                                                 <td><strong><?= formatDecimalHours($s['hours']) ?></strong> (<?= number_format($s['hours'], 2, ',', '') ?> hs)</td>
                                                 <td><?= htmlspecialchars($s['obs']) ?></td>
                                             </tr>
@@ -414,6 +463,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script>
+function cambiarModo() {
+    const vig = document.querySelector('input[name="modo"]:checked').value === 'vigilador';
+    document.getElementById('grupo-vigilador').style.display = vig ? '' : 'none';
+    document.getElementById('grupo-objetivo').style.display = vig ? 'none' : '';
+}
 function toggleAccordion(id) {
     const el = document.getElementById(id);
     el.classList.toggle('open');
