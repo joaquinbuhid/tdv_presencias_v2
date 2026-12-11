@@ -188,6 +188,8 @@ CREATE TABLE IF NOT EXISTS entrevistas (
   familiares varchar(255) DEFAULT NULL,
   curso_vigilador_verificado enum('si','no') DEFAULT NULL,
   titulo_secundario enum('si','no') DEFAULT NULL,
+  tiene_licencia enum('si','no') DEFAULT NULL,
+  tipo_licencia varchar(100) DEFAULT NULL,
   convocado tinyint(1) NOT NULL DEFAULT 0,
   contratado tinyint(1) NOT NULL DEFAULT 0,
   valoracion_personal tinyint(4) DEFAULT NULL,

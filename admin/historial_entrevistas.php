@@ -193,6 +193,7 @@ async function cargarHistorial(pagina = paginaActual) {
                         ${detalle('Curso vigilador declarado', siNo(it.curso_habilitante))}
                         ${detalle('Curso vigilador provincial verificado', siNo(it.curso_vigilador_verificado))}
                         ${detalle('Título secundario', siNo(it.titulo_secundario))}
+                        ${detalle('Licencia de conducir', it.tiene_licencia === 'si' ? (it.tipo_licencia || 'Si') : siNo(it.tiene_licencia))}
                         ${detalle('Último trabajo en rel. dep.', fmtFecha(it.fecha_ultimo_trabajo))}
                         ${detalle('Punto +6 meses', it.punto_ultimo_trabajo == 1 ? 'Si (+1)' : 'No')}
                         ${detalle('Punto vehículo', it.tiene_vehiculo === 'si' ? 'Si (+1)' : 'No')}

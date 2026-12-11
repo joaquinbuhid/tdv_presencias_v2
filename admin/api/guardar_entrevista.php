@@ -98,6 +98,18 @@ if (!in_array($tituloSecundario, ['si', 'no'], true)) {
     exit;
 }
 
+// Licencia de conducir (opcional) y su tipo como texto libre.
+$tieneLicencia = trim($data['tiene_licencia'] ?? '');
+if ($tieneLicencia !== '' && !in_array($tieneLicencia, ['si', 'no'], true)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Valor de licencia de conducir invalido']);
+    exit;
+}
+$tipoLicencia = mb_substr(trim($data['tipo_licencia'] ?? ''), 0, 100);
+if ($tieneLicencia !== 'si') {
+    $tipoLicencia = '';
+}
+
 $fechaUltimoTrabajo = trim($data['fecha_ultimo_trabajo'] ?? '');
 if ($fechaUltimoTrabajo !== '') {
     $dt = DateTime::createFromFormat('Y-m-d', $fechaUltimoTrabajo);
@@ -174,6 +186,7 @@ try {
                 modulacion_habla = ?, estado_civil = ?, hijos = ?, domicilio = ?,
                 tiene_vehiculo = ?, vehiculo = ?, tiene_familiares = ?, familiares = ?,
                 curso_vigilador_verificado = ?, titulo_secundario = ?,
+                tiene_licencia = ?, tipo_licencia = ?,
                 fecha_ultimo_trabajo = ?, punto_ultimo_trabajo = ?,
                 valoracion_personal = ?, valoracion_texto = ?,
                 puntaje_sin_valoracion = ?, puntaje_total = ?
@@ -185,6 +198,7 @@ try {
             $tieneVehiculo !== '' ? $tieneVehiculo : null, $vehiculo !== '' ? $vehiculo : null,
             $tieneFamiliares !== '' ? $tieneFamiliares : null, $familiares !== '' ? $familiares : null,
             $cursoVerificado, $tituloSecundario,
+        $tieneLicencia !== '' ? $tieneLicencia : null, $tipoLicencia !== '' ? $tipoLicencia : null,
             $fechaUltimoTrabajo, $puntoUltimoTrabajo,
             $valoracion, $valoracionTexto !== '' ? $valoracionTexto : null,
             $puntajeSinValoracion, $puntajeTotal,
@@ -238,10 +252,11 @@ try {
              modulacion_habla, estado_civil, hijos, domicilio,
              tiene_vehiculo, vehiculo, tiene_familiares, familiares,
              curso_vigilador_verificado, titulo_secundario,
+             tiene_licencia, tipo_licencia,
              fecha_ultimo_trabajo, punto_ultimo_trabajo,
              valoracion_personal, valoracion_texto,
              puntaje_sin_valoracion, puntaje_total)
-         VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+         VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute([
         $postulanteId, $empleadoId,
@@ -256,6 +271,7 @@ try {
         $tieneVehiculo !== '' ? $tieneVehiculo : null, $vehiculo !== '' ? $vehiculo : null,
         $tieneFamiliares !== '' ? $tieneFamiliares : null, $familiares !== '' ? $familiares : null,
         $cursoVerificado, $tituloSecundario,
+        $tieneLicencia !== '' ? $tieneLicencia : null, $tipoLicencia !== '' ? $tipoLicencia : null,
         $fechaUltimoTrabajo, $puntoUltimoTrabajo,
         $valoracion, $valoracionTexto !== '' ? $valoracionTexto : null,
         $puntajeSinValoracion, $puntajeTotal,
