@@ -415,7 +415,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="accordion-header" onclick="toggleAccordion('content-<?= (int)$v['vid'] ?>')">
                             <div class="accordion-title">
                                 <?= htmlspecialchars($v['name']) ?>
-                                <span>(ID: <?= (int)$v['vid'] ?>)</span>
                                 <?php if ($v_anomalies > 0): ?>
                                     <span style="color:var(--danger);font-weight:700">⚠️ <?= $v_anomalies ?> anomalía<?= $v_anomalies > 1 ? 's' : '' ?></span>
                                 <?php endif; ?>
