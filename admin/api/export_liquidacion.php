@@ -46,6 +46,11 @@ if ($format === 'resumen') {
         $whereObj = 'AND COALESCE(n.objetivo_id, e.objetivo_id) = ?';
         $params[] = (int)$p['objetivo_id'];
     }
+    $empIds = array_map('intval', $p['empleado_ids'] ?? []);
+    if ($empIds) {
+        $whereObj .= ' AND n.empleado_id IN (' . implode(',', array_fill(0, count($empIds), '?')) . ')';
+        array_push($params, ...$empIds);
+    }
     // Se agrupa por objetivo + empleado: la clave compuesta va en vigilador_id del helper,
     // así las horas de cada objetivo se calculan con la misma lógica que la liquidación.
     $stmt = getDB()->prepare("
@@ -146,6 +151,13 @@ if ($format === 'resumen_vigilador') {
         die("No hay datos de liquidacion para exportar. Por favor procese primero.");
     }
 
+    $paramsVig = rangoConMargen($p['fecha_inicio'], $p['fecha_fin']);
+    $whereEmp = '';
+    $empIds = array_map('intval', $p['empleado_ids'] ?? []);
+    if ($empIds) {
+        $whereEmp = 'AND n.empleado_id IN (' . implode(',', array_fill(0, count($empIds), '?')) . ')';
+        array_push($paramsVig, ...$empIds);
+    }
     // Siempre se toman todos los objetivos: el fin es ver el total de cada vigilador
     // aunque haya trabajado en más de uno. Se agrupa por empleado (igual que la liquidación
     // general), y cada turno se asigna al objetivo donde se marcó la entrada.
@@ -156,10 +168,10 @@ if ($format === 'resumen_vigilador') {
                e.nombre AS nombre, '' AS apellido
         FROM novedades n
         JOIN empleados e ON n.empleado_id = e.id_empleado
-        WHERE n.fecha BETWEEN ? AND ?
+        WHERE n.fecha BETWEEN ? AND ? $whereEmp
         ORDER BY n.fecha ASC, n.hora ASC
     ");
-    $stmt->execute(rangoConMargen($p['fecha_inicio'], $p['fecha_fin']));
+    $stmt->execute($paramsVig);
     $calc = calcularLiquidacion($stmt->fetchAll(), $p['fecha_inicio'], $p['fecha_fin']);
 
     $db = getDB();
