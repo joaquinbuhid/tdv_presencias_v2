@@ -112,6 +112,15 @@ requireBackofficePage();
 
     <div class="alert alert-danger"  id="pageError"   role="alert"><span>&#9888;</span><span id="pageErrorMsg"></span></div>
     <div class="alert alert-success" id="pageSuccess" role="alert"><span>&#9989;</span><span id="pageSuccessMsg"></span></div>
+    
+    <!-- VEHICULOS -->
+    <div class="card" style="overflow-x:auto;">
+        <div class="section-header">
+            <span class="section-title">&#x1F4CB; Vehículos registrados</span>
+            <button class="btn btn-outline btn-sm" onclick="copiarTodasUrls()">Copiar URLs para QR</button>
+        </div>
+        <div id="tablaVeh"></div>
+    </div>
 
     <!-- MOVIMIENTOS -->
     <div class="card" style="overflow-x:auto;">
@@ -137,14 +146,6 @@ requireBackofficePage();
         </div>
     </div>
 
-    <!-- VEHICULOS -->
-    <div class="card" style="overflow-x:auto;">
-        <div class="section-header">
-            <span class="section-title">&#x1F4CB; Vehículos registrados</span>
-            <button class="btn btn-outline btn-sm" onclick="copiarTodasUrls()">Copiar URLs para QR</button>
-        </div>
-        <div id="tablaVeh"></div>
-    </div>
 </div>
 
 <!-- MODAL alta / edicion de vehiculo -->
