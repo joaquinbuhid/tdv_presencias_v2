@@ -26,7 +26,8 @@ try {
     // Load all objectives in the database
     $stmtObj = $db->query("SELECT id_objetivo, nombre FROM objetivos ORDER BY nombre");
     $objetivos = $stmtObj->fetchAll();
-    $vigiladores = $db->query("SELECT id_empleado, nombre, DNI, activo FROM empleados ORDER BY nombre")->fetchAll();
+    // Solo vigiladores (tipo 1 o NULL) y supervisores (tipo 2); sin oficinistas ni admins.
+    $vigiladores = $db->query("SELECT id_empleado, nombre, DNI, activo, COALESCE(tipo, 1) AS tipo FROM empleados WHERE COALESCE(tipo, 1) IN (1, 2) ORDER BY nombre")->fetchAll();
 } catch (Exception $e) {
     $error = 'Error al cargar los objetivos: ' . $e->getMessage();
 }
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        e.nombre AS nombre, '' AS apellido
                 FROM novedades n
                 JOIN empleados e ON n.empleado_id = e.id_empleado
-                WHERE n.fecha BETWEEN ? AND ? $where_obj
+                WHERE n.fecha BETWEEN ? AND ? AND COALESCE(e.tipo, 1) IN (1, 2) $where_obj
                 ORDER BY n.fecha ASC, n.hora ASC
             ");
             $stmt->execute($params);
@@ -322,7 +323,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <label class="vig-item<?= $inactivo ? ' inactivo' : '' ?>" data-busqueda="<?= htmlspecialchars(mb_strtolower($vg['nombre'] . ' ' . $vg['DNI'])) ?>">
                                 <input type="checkbox" name="empleado_ids[]" value="<?= (int)$vg['id_empleado'] ?>" onchange="contarVigiladores()" <?= in_array((int)$vg['id_empleado'], $selected_empleados, true) ? 'checked' : '' ?>>
                                 <span class="vig-nombre"><?= htmlspecialchars($vg['nombre']) ?></span>
-                                <span class="vig-dni"><?= htmlspecialchars((string)$vg['DNI']) ?><?= $inactivo ? ' · inactivo' : '' ?></span>
+                                <span class="vig-dni"><?= (int)$vg['tipo'] === 2 ? 'Supervisor · ' : '' ?><?= htmlspecialchars((string)$vg['DNI']) ?><?= $inactivo ? ' · inactivo' : '' ?></span>
                             </label>
                         <?php endforeach; ?>
                     </div>
