@@ -21,14 +21,37 @@ try {
     if (!isset($filtrosEstado[$estado])) {
         $estado = 'pendientes';
     }
-    // Búsqueda opcional por nombre o DNI.
+    // Búsqueda opcional: nombre, DNI (con o sin puntos), email, teléfono,
+    // localidad, puesto, domicilio, vehículo, familiares, estado civil,
+    // comentario, entrevistador y fecha (dd/mm/aaaa).
+    // Cada palabra tiene que aparecer en alguno de esos campos, así
+    // "perez juan" encuentra "Juan Pérez".
     $q = trim($_GET['q'] ?? '');
     $where = $filtrosEstado[$estado];
     $params = [];
     if ($q !== '') {
-        $where .= " AND (e.nombre_completo LIKE ? OR e.dni LIKE ?)";
-        $like = '%' . $q . '%';
-        $params = [$like, $like];
+        $camposBusqueda = [
+            'e.nombre_completo', 'e.email', 'e.telefono', 'e.localidad_residencia',
+            'e.puesto_postula', 'e.domicilio', 'e.vehiculo', 'e.familiares',
+            'e.estado_civil', 'e.valoracion_texto', 'emp.nombre',
+            "DATE_FORMAT(e.fecha_entrevista, '%d/%m/%Y')",
+        ];
+        $terminos = array_slice(preg_split('/\s+/', $q), 0, 6);
+        foreach ($terminos as $termino) {
+            $like = '%' . $termino . '%';
+            $condiciones = [];
+            foreach ($camposBusqueda as $campo) {
+                $condiciones[] = "{$campo} LIKE ?";
+                $params[] = $like;
+            }
+            // DNI: se compara sin puntos ni espacios para que "30.123.456" y "30123456" coincidan.
+            $soloDigitos = preg_replace('/[.\s-]/', '', $termino);
+            if ($soloDigitos !== '') {
+                $condiciones[] = "REPLACE(REPLACE(e.dni, '.', ''), ' ', '') LIKE ?";
+                $params[] = '%' . $soloDigitos . '%';
+            }
+            $where .= ' AND (' . implode(' OR ', $condiciones) . ')';
+        }
     }
 
     // Paginación: con ?page=N responde {items, total, page, per_page, pages}.
@@ -44,7 +67,9 @@ try {
             ORDER BY e.puntaje_total DESC, e.fecha_entrevista DESC, e.id_entrevista DESC";
 
     if ($page > 0) {
-        $stmt = $db->prepare("SELECT COUNT(*) FROM entrevistas e WHERE {$where}");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM entrevistas e
+                              LEFT JOIN empleados emp ON emp.id_empleado = e.empleado_id
+                              WHERE {$where}");
         $stmt->execute($params);
         $total = (int)$stmt->fetchColumn();
         $pages = max(1, (int)ceil($total / $perPage));
