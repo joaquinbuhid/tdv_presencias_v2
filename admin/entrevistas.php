@@ -273,7 +273,7 @@ $esAdminReal = esAdminReal();
     <section class="panel">
         <div class="section-title">Buscar entrevista</div>
         <div class="form-group" style="margin-bottom:0;">
-            <label for="buscarEntrevista">Buscar por nombre, DNI, teléfono, email, localidad, domicilio, entrevistador, fecha u otros datos</label>
+            <label for="buscarEntrevista">Buscar por nombre, DNI, teléfono, email, localidad, domicilio, tipo de licencia, entrevistador, fecha u otros datos</label>
             <input type="search" id="buscarEntrevista" placeholder="Ej: Pérez, 30123456, Quilmes, 05/12/2026..." autocomplete="off">
             <div class="muted" id="estadoBusquedaEntrevista" style="margin-top:.4rem;"></div>
         </div>
