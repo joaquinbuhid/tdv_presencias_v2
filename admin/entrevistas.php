@@ -257,6 +257,16 @@ $esAdminReal = esAdminReal();
         </form>
     </section>
 
+    <!-- BUSCADOR DE ENTREVISTAS -->
+    <section class="panel">
+        <div class="section-title">Buscar entrevista</div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="buscarEntrevista">Buscar por nombre, DNI, teléfono, email, localidad, domicilio, entrevistador, fecha u otros datos</label>
+            <input type="search" id="buscarEntrevista" placeholder="Ej: Pérez, 30123456, Quilmes, 05/12/2026..." autocomplete="off">
+            <div class="muted" id="estadoBusquedaEntrevista" style="margin-top:.4rem;"></div>
+        </div>
+    </section>
+
     <!-- HISTORIAL -->
     <section class="panel">
         <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
@@ -324,6 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnBuscarPostulante').addEventListener('click', abrirModalPostulantes);
     document.getElementById('btnCerrarPostulantes').addEventListener('click', () => modalPostulantes.classList.remove('open'));
     buscarPostulante.addEventListener('input', programarBusquedaPostulantes);
+    document.getElementById('buscarEntrevista').addEventListener('input', programarBusquedaEntrevistas);
 
     document.getElementById('tiene_vehiculo').addEventListener('change', toggleVehiculo);
     document.getElementById('tiene_familiares').addEventListener('change', toggleFamiliares);
@@ -616,21 +627,45 @@ async function onGuardar(e) {
     btn.textContent = parseInt(document.getElementById('entrevista_id').value, 10) ? 'Actualizar entrevista' : 'Guardar entrevista';
 }
 
+// ---- Buscador de entrevistas ------------------------------
+// Busca en el servidor (toda la base) y filtra la tabla de abajo.
+let busquedaEntrevistasTimer = null;
+let cargaEntrevistasId = 0;
+
+function textoBusquedaEntrevista() {
+    return document.getElementById('buscarEntrevista').value.trim();
+}
+
+function programarBusquedaEntrevistas() {
+    clearTimeout(busquedaEntrevistasTimer);
+    busquedaEntrevistasTimer = setTimeout(() => cargarEntrevistas(1), 300);
+}
+
 // ---- Historial --------------------------------------------
 async function cargarEntrevistas(pagina = paginaActual) {
     const tbody = document.getElementById('tbodyEntrevistas');
     const counter = document.getElementById('counterEntrevistas');
+    const estadoBusqueda = document.getElementById('estadoBusquedaEntrevista');
+    const q = textoBusquedaEntrevista();
+    const id = ++cargaEntrevistasId;
+    if (q) estadoBusqueda.textContent = 'Buscando...';
     try {
-        const res = await fetch('api/get_entrevistas.php?estado=pendientes&per_page=' + POR_PAGINA + '&page=' + pagina);
+        const res = await fetch('api/get_entrevistas.php?estado=pendientes&per_page=' + POR_PAGINA + '&page=' + pagina + (q ? '&q=' + encodeURIComponent(q) : ''));
         const resp = await res.json();
+        if (id !== cargaEntrevistasId) return; // llegó una búsqueda más nueva
         if (!res.ok) throw new Error(resp.error || 'Error al cargar');
+        estadoBusqueda.textContent = q
+            ? `${resp.total} resultado${resp.total === 1 ? '' : 's'} para "${q}" en la tabla de abajo.`
+            : '';
         paginaActual = resp.page;
         renderPaginador(document.getElementById('paginadorEntrevistas'), resp, (p) => { cargarEntrevistas(p); window.scrollTo({ top: document.getElementById('tbodyEntrevistas').closest('section').offsetTop, behavior: 'smooth' }); });
         const data = resp.items;
         entrevistasData = data;
         counter.textContent = `${resp.total} entrevista${resp.total === 1 ? '' : 's'}`;
         if (!data.length) {
-            tbody.innerHTML = '<tr><td colspan="7" class="empty">Todavía no hay entrevistas registradas.</td></tr>';
+            tbody.innerHTML = q
+                ? '<tr><td colspan="7" class="empty">No se encontraron entrevistas con esa búsqueda.</td></tr>'
+                : '<tr><td colspan="7" class="empty">Todavía no hay entrevistas registradas.</td></tr>';
             actualizarSeleccionEntrevistas();
             return;
         }
@@ -686,6 +721,8 @@ async function cargarEntrevistas(pagina = paginaActual) {
             </tr>`).join('');
         actualizarSeleccionEntrevistas();
     } catch (e) {
+        if (id !== cargaEntrevistasId) return;
+        estadoBusqueda.textContent = '';
         tbody.innerHTML = `<tr><td colspan="7" class="empty" style="color:var(--danger);">${esc(e.message)}</td></tr>`;
     }
 }
