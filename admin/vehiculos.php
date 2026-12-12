@@ -117,6 +117,7 @@ requireBackofficePage();
     <div class="card" style="overflow-x:auto;">
         <div class="section-header">
             <span class="section-title">&#x1F4CB; Vehículos registrados</span>
+            <button class="btn btn-primary btn-sm" onclick="abrirModalVehiculo(0)">+ Registrar vehículo</button>
             <button class="btn btn-outline btn-sm" onclick="copiarTodasUrls()">Copiar URLs para QR</button>
         </div>
         <div id="tablaVeh"></div>
@@ -126,7 +127,6 @@ requireBackofficePage();
     <div class="card" style="overflow-x:auto;">
         <div class="section-header">
             <span class="section-title">&#x1F697; Movimientos de vehículos</span>
-            <button class="btn btn-primary btn-sm" onclick="abrirModalVehiculo(0)">+ Registrar vehículo</button>
         </div>
 
         <div class="filtros">
